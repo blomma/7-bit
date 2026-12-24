@@ -46,32 +46,14 @@ WHITE, SHADOW, OUTLINED = range(3)
 # stacked: digit size and stroke in pixels, then the character heights, each with
 #         the share of a character to leave in view
 SCREENS = {
-    "~bw": dict(
-        slot=(36, 78), outline=1, mono=True,
-        mosaic=("4x6", 8, 10, 3, 2), extruded=("4x6", 7, 9, 2, 2),
-        packed=(32, 60, 11, (13, 10, 8)),
-        stacked=(32, 60, 13, ((11, 0.62), (6, 0.6))),
-    ),
-    "~color~144w": dict(
-        slot=(36, 78), outline=1, mono=False,
-        mosaic=("4x6", 8, 10, 3, 2), extruded=("4x6", 7, 9, 2, 2),
-        packed=(32, 62, 11, (13, 10, 8)),
-        stacked=(32, 62, 13, ((11, 0.62), (6, 0.6))),
-    ),
-    "~color~180w": dict(
-        slot=(40, 78), outline=1, mono=False,
-        mosaic=("4x6", 9, 10, 3, 2), extruded=("4x6", 8, 10, 3, 2),
-        packed=(34, 62, 12, (14, 11, 8)),
-        stacked=(34, 62, 14, ((12, 0.62), (7, 0.6))),
-    ),
     "~color~200w": dict(
-        slot=(50, 96), outline=2, mono=False,
+        slot=(50, 96), outline=2,
         mosaic=("5x8", 8, 9, 3, 2), extruded=("4x6", 9, 11, 3, 2),
         packed=(42, 75, 14, (16, 12, 9)),
         stacked=(42, 75, 17, ((14, 0.62), (8, 0.6))),
     ),
     "~color~260w": dict(
-        slot=(60, 110), outline=3, mono=False,
+        slot=(60, 110), outline=3,
         mosaic=("6x10", 8, 9, 3, 2), extruded=("5x8", 9, 10, 3, 2),
         packed=(50, 84, 16, (19, 14, 10)),
         stacked=(50, 84, 20, ((17, 0.62), (10, 0.6))),
@@ -96,7 +78,7 @@ def load_bdf(name):
             code = int(rest[0])
         elif key == "BBX":
             w, h, left, base = map(int, rest)
-        elif key == "BITMAP" and 32 <= code < 127:
+        elif key == "BITMAP" and (32 <= code < 127 or code == ord("°")):
             pixels = set()
             for row in range(h):
                 text = next(lines).strip()
@@ -282,14 +264,12 @@ def extruded(digit, style):
     """A lit top edge, a mixed face, and a shadow down and to the right."""
     font, w, h, sx, sy = style.screen["extruded"]
     width, height, _ = BDF[font]
-    depth = 0 if style.screen["mono"] else 1
     layout = []
     cells = shape(digit, w, h, sx, sy)
-    if depth:
-        for x, y in sorted(cells):
-            if (x + 1, y + 1) not in cells:
-                shadow = style.cell(font, "\\", SHADOW)
-                layout.append(((x + 1) * width, (y + 1) * height, shadow))
+    for x, y in sorted(cells):
+        if (x + 1, y + 1) not in cells:
+            shadow = style.cell(font, "\\", SHADOW)
+            layout.append(((x + 1) * width, (y + 1) * height, shadow))
     for x, y in sorted(cells):
         if (x, y - 1) not in cells:
             chars = "="
@@ -298,8 +278,8 @@ def extruded(digit, style):
         else:
             chars = "#%&#@"
         layout.append((x * width, y * height, style.cell(font, chars, WHITE)))
-    covered = cells | move(cells, depth, depth)
-    size = ((w + depth) * width, (h + depth) * height)
+    covered = cells | move(cells, 1, 1)
+    size = ((w + 1) * width, (h + 1) * height)
     return [layout, layout], cell_pixels(covered, width, height), size
 
 

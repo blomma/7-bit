@@ -15,19 +15,28 @@
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "aplite",
-      "basalt",
-      "chalk",
-      "diorite",
       "emery",
-      "flint",
       "gabbro"
     ],
     "watchapp": {
       "watchface": true
     },
     "messageKeys": [
-      "STYLE"
+      "STYLE",
+      "CONDITION",
+      "TEMPERATURE",
+      "SUNRISE",
+      "SUNSET",
+      "FEELS_LIKE",
+      "FORECAST_START",
+      "FORECAST"
+    ],
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To show the weather where you are",
+        "required": false
+      }
     ],
     "resources": {
       "media": [
@@ -50,6 +59,16 @@
           "type": "raw",
           "name": "DIGITS_STACKED",
           "file": "digits/stacked.bin"
+        },
+        {
+          "type": "raw",
+          "name": "SKY",
+          "file": "sky/sky.bin"
+        },
+        {
+          "type": "raw",
+          "name": "LABELS",
+          "file": "labels.bin"
         }
       ]
     },

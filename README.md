@@ -2,8 +2,30 @@
 
 A Pebble watchface that shows the time in digits built from ASCII characters, on
 a solid red band. Each digit has a black outline around it. The band casts a
-shadow, so it seems to float over the darker red behind it. On watches without
-color the band is white and what is behind it gray.
+shadow, so it seems to float over the darker red behind it.
+
+Above the band is the sky, with the current temperature and what it feels like:
+
+- **By day** the sun, clouds, rain or snow, depending on the weather
+- **By night** the moon in its current phase, behind the same clouds, rain or snow
+- **Without any weather** only the moon, by day too
+
+Below the band is the forecast for today and tomorrow: the chance of rain, the
+weather, the high and the low. Under it are the times of sunrise and sunset
+today. Timeline Quick View takes its place while it is shown.
+
+## Weather
+
+The weather comes from the weather plugin that the user has chosen in the Pebble
+phone app, for the first of their locations and in their unit. It needs version
+2.0.0 or later of that app, and the `Location` permission.
+
+`src/pkjs/weather.js` subscribes to the plugin and passes the weather on to the
+watch, which keeps it for three hours after the phone last sent it. Night is from
+sunset to sunrise, or from 18:00 to 6:00 if the plugin does not give those times.
+
+The watch works out the phase of the moon itself, to within about half a day. It
+shows the moon as seen from the northern hemisphere.
 
 ## Settings
 
@@ -26,13 +48,17 @@ four, so the same digit rarely looks the same twice.
 The files in `resources/digits`, one for each style and display, say where the
 characters of a digit go and which ones may go in each place.
 `tools/make_digits.py` writes them and describes their format. It needs Python
-with Pillow. After a change to it, run:
+with Pillow. `tools/make_labels.py` writes the small text and icons in
+`resources/labels.bin`, and `tools/make_sky.py` does the same for the characters of the sky, in
+`resources/sky`. After a change to them, run:
 
 ```sh
 python3 tools/make_digits.py
+python3 tools/make_sky.py
+python3 tools/make_labels.py
 ```
 
-The script uses the public domain X11 fonts and JetBrains Mono (SIL Open Font
+The scripts use the public domain X11 fonts and JetBrains Mono (SIL Open Font
 License) in `tools/fonts`.
 
 ## Building & running
@@ -43,30 +69,37 @@ pebble install --emulator emery       # install on the emery emulator
 pebble install --phone <ip>           # install to a paired phone
 ```
 
+To try other weather in an emulator, put readings in a JSON file and start the
+emulator with its path in `PYPKJS_PLUGIN_FIXTURES`. A change to the file shows at
+once:
+
+```json
+{
+  "weather/location": [
+    {
+      "instanceId": "home",
+      "properties": {
+        "temperature": { "numericValue": { "value": -4, "unit": "°C" } },
+        "condition_code": { "longText": { "text": "light_snow" } }
+      }
+    }
+  ]
+}
+```
+
 ## Target platforms
 
-`targetPlatforms` in `package.json` controls which watches you build for. The
-modern Pebble hardware is **emery** (Pebble Time 2), **gabbro** (Pebble Round
-2), and **flint** (Pebble 2 Duo); the original Pebble platforms (aplite,
-basalt, chalk, diorite) are included by default for backwards compatibility.
-
-With `"flexible": true` beside it, `any` builds one binary for every display,
-round and rectangular, in colour and in black and white, so the app also fills
-the display of watches newer than the SDK. Lay out from the window bounds rather
-than from a display size, use `PBL_IF_ROUND_ELSE()` and `COLOR_FALLBACK()` in
-code that runs rather than `#if defined(PBL_ROUND)`, and ask
-`platform_has_feature()` for what a watch has. An entry such as `rect~color`
-narrows the binary down to those displays. Run `pebble doctor` to find what ties
-the source to one display.
+The watchface supports **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).
+The files in `resources` are made for the size of their displays.
 
 ## Project layout
 
 ```
 src/c/           C source for the watchapp
-src/pkjs/        PebbleKit JS (phone-side) source: the settings page
+src/pkjs/        PebbleKit JS (phone-side) source: the settings page and the weather
 worker_src/c/    Background worker source, if any
-resources/       The character data of the digits
-tools/           The script that writes that data, and its fonts
+resources/       The character data of the digits, the sky and the small text
+tools/           The scripts that write that data, and their fonts
 package.json     Project metadata (UUID, platforms, resources, message keys)
 wscript          Build rules — usually no need to edit
 ```

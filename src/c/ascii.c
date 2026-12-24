@@ -1,10 +1,15 @@
 #include <pebble.h>
 
+#include "characters.h"
+#include "forecast.h"
+#include "labels.h"
+#include "sky.h"
+#include "weather.h"
+
 #define TIME_DIGITS 4
 
 // A style is a data file that says where the characters of each digit go, and
-// which characters may go in each place. tools/make_digits.py writes the files
-// and describes the format.
+// which characters may go in each place. characters.h reads it.
 #define LAYOUTS_PER_DIGIT 2
 #define ENTRIES_PER_DIGIT (1 + LAYOUTS_PER_DIGIT)
 
@@ -23,14 +28,6 @@ typedef enum {
     STYLE_STACKED  = 3,
     STYLE_COUNT,
 } Style;
-
-// The values match the inks in tools/make_digits.py.
-typedef enum {
-    INK_WHITE  = 0,
-    INK_SHADOW = 1,
-    // White, with a black outline a pixel wide over what is beneath it.
-    INK_OUTLINED = 2,
-} Ink;
 
 static const uint32_t STYLE_RESOURCES[STYLE_COUNT] = {
     [STYLE_MOSAIC]   = RESOURCE_ID_DIGITS_MOSAIC,
@@ -55,87 +52,13 @@ static void prv_unload_style(void) {
 
 static void prv_load_style(void) {
     prv_unload_style();
-
-    const ResHandle handle = resource_get_handle(STYLE_RESOURCES[s_style]);
-    const size_t    size   = resource_size(handle);
-    s_data                 = malloc(size);
-    if (!s_data || resource_load(handle, s_data, size) != size) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Could not load the digits of style %d",
-                s_style);
-        prv_unload_style();
-    }
-}
-
-static GSize prv_slot_size(void) {
-    return GSize(s_data[0], s_data[1]);
-}
-
-// Entry number index of the offsets: the glyphs, then the sets, then the
-// digits.
-static const uint8_t *prv_data_at(int index) {
-    const uint8_t *offset = s_data + 4 + index * 2;
-    return s_data + (offset[0] | offset[1] << 8);
+    s_data = characters_load(STYLE_RESOURCES[s_style]);
 }
 
 // The entries of a digit: its backing, then its layouts.
 static const uint8_t *prv_digit_data(int digit, int entry) {
-    return prv_data_at(s_data[2] + s_data[3] + digit * ENTRIES_PER_DIGIT +
-                       entry);
-}
-
-static uint32_t prv_random(uint32_t *state) {
-    *state ^= *state << 13;
-    *state ^= *state >> 17;
-    *state ^= *state << 5;
-    return *state;
-}
-
-static GColor prv_ink_color(Ink ink) {
-    switch (ink) {
-        case INK_SHADOW:
-            return PBL_IF_COLOR_ELSE(GColorDarkGray, GColorWhite);
-        default:
-            return GColorWhite;
-    }
-}
-
-// One row of a glyph, lowest bit on the left. Rows outside the glyph are empty.
-static uint32_t prv_glyph_row(const uint8_t *glyph, int y) {
-    const int row_bytes = (glyph[2] + 7) / 8;
-    uint32_t  bits      = 0;
-    if (y >= 0 && y < glyph[3]) {
-        for (int i = 0; i < row_bytes; i++) {
-            bits |= (uint32_t)glyph[4 + y * row_bytes + i] << (i * 8);
-        }
-    }
-    return bits;
-}
-
-// The row has to hold x.
-static void prv_set_pixel(GBitmapDataRowInfo row, int x, GColor color) {
-#if defined(PBL_COLOR)
-    row.data[x] = color.argb;
-#else
-    if (gcolor_equal(color, GColorBlack)) {
-        row.data[x / 8] &= ~(1 << (x % 8));
-    } else {
-        row.data[x / 8] |= 1 << (x % 8);
-    }
-#endif
-}
-
-static void prv_draw_row(GBitmap *frame, uint32_t bits, int left, int y,
-                         GColor color) {
-    if (y < 0 || y >= gbitmap_get_bounds(frame).size.h) {
-        return;
-    }
-    // On a round display the rows differ in length.
-    const GBitmapDataRowInfo row = gbitmap_get_data_row_info(frame, y);
-    for (int x = left; bits; x++, bits >>= 1) {
-        if ((bits & 1) && x >= row.min_x && x <= row.max_x) {
-            prv_set_pixel(row, x, color);
-        }
-    }
+    return characters_entry(
+        s_data, s_data[2] + s_data[3] + digit * ENTRIES_PER_DIGIT + entry);
 }
 
 // The shadow that the band casts on what is behind it. It is solid in the row
@@ -149,9 +72,8 @@ static void prv_draw_shadow(GBitmap *frame, int start, int step, int height) {
         {3, 11, 1, 9},
         {15, 7, 13, 5},
     };
-    const int    levels = 16;
-    const GColor color  = PBL_IF_COLOR_ELSE(GColorBulgarianRose, GColorBlack);
-    const int    frame_height = gbitmap_get_bounds(frame).size.h;
+    const int levels       = 16;
+    const int frame_height = gbitmap_get_bounds(frame).size.h;
 
     for (int i = 0; i < height; i++) {
         const int y = start + i * step;
@@ -162,31 +84,9 @@ static void prv_draw_shadow(GBitmap *frame, int start, int step, int height) {
         const GBitmapDataRowInfo row   = gbitmap_get_data_row_info(frame, y);
         for (int x = row.min_x; x <= row.max_x; x++) {
             if (THRESHOLDS[y % 4][x % 4] < level) {
-                prv_set_pixel(row, x, color);
+                row.data[x] = GColorBulgarianRose.argb;
             }
         }
-    }
-}
-
-static void prv_draw_glyph(GBitmap *frame, const uint8_t *glyph, GPoint origin,
-                           Ink ink) {
-    const int left   = origin.x + glyph[0];
-    const int top    = origin.y + glyph[1];
-    const int height = glyph[3];
-
-    if (ink == INK_OUTLINED) {
-        // The outline reaches a pixel further than the glyph on every side.
-        for (int y = -1; y <= height; y++) {
-            const uint32_t near = prv_glyph_row(glyph, y - 1) |
-                                  prv_glyph_row(glyph, y) |
-                                  prv_glyph_row(glyph, y + 1);
-            prv_draw_row(frame, near | near << 1 | near << 2, left - 1, top + y,
-                         GColorBlack);
-        }
-    }
-    for (int y = 0; y < height; y++) {
-        prv_draw_row(frame, prv_glyph_row(glyph, y), left, top + y,
-                     prv_ink_color(ink));
     }
 }
 
@@ -209,18 +109,37 @@ static void prv_fill_backing(GContext *ctx, int digit, GPoint origin) {
 static void prv_draw_digit(GBitmap *frame, int digit, GPoint origin,
                            uint32_t *random) {
     const int      glyph_count = s_data[2];
-    const uint8_t *layout =
-        prv_digit_data(digit, 1 + prv_random(random) % LAYOUTS_PER_DIGIT);
-    const int      count = layout[0];
-    const uint8_t *entry = layout + 1;
+    const int      choice      = characters_random(random) % LAYOUTS_PER_DIGIT;
+    const uint8_t *layout      = prv_digit_data(digit, 1 + choice);
+    const int      count       = layout[0];
+    const uint8_t *entry       = layout + 1;
 
     for (int i = 0; i < count; i++, entry += 3) {
-        const uint8_t *set   = prv_data_at(glyph_count + entry[2]);
-        const uint8_t  glyph = set[2 + prv_random(random) % set[1]];
-        prv_draw_glyph(frame, prv_data_at(glyph),
-                       GPoint(origin.x + entry[0], origin.y + entry[1]),
-                       (Ink)set[0]);
+        const uint8_t *set = characters_entry(s_data, glyph_count + entry[2]);
+        characters_draw_glyph_with_ink(
+            frame, characters_pick(s_data, set, random),
+            GPoint(origin.x + entry[0], origin.y + entry[1]), (Ink)set[0]);
     }
+}
+
+// Draws the weather in what the band leaves free above it.
+static void prv_draw_sky(GContext *ctx, GRect area) {
+    GBitmap *frame = graphics_capture_frame_buffer(ctx);
+    if (!frame) {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Could not get the frame buffer");
+        return;
+    }
+    const time_t now = time(NULL);
+    const Sky    sky = {
+           .condition   = weather_condition(now),
+           .temperature = weather_temperature(now),
+           .feels_like  = weather_feels_like(now),
+           .is_night    = weather_is_night(now),
+           .moon_angle  = weather_moon_angle(now),
+           .seed        = s_seed,
+    };
+    sky_draw(frame, area, &sky);
+    graphics_release_frame_buffer(ctx, frame);
 }
 
 static void prv_time_layer_update(Layer *layer, GContext *ctx) {
@@ -228,16 +147,24 @@ static void prv_time_layer_update(Layer *layer, GContext *ctx) {
         return;
     }
 
-    // Stay in the middle of what Timeline Quick View leaves free.
-    const GRect bounds = layer_get_unobstructed_bounds(layer);
-    const GSize slot   = prv_slot_size();
+    const GRect bounds       = layer_get_bounds(layer);
+    const GRect unobstructed = layer_get_unobstructed_bounds(layer);
+    const GSize slot         = characters_slot_size(s_data);
     const int   left =
         bounds.origin.x + (bounds.size.w - slot.w * TIME_DIGITS) / 2;
-    const int top = bounds.origin.y + (bounds.size.h - slot.h) / 2;
+    // The band is in the middle, but makes way for Timeline Quick View. It goes
+    // up no further than it has to: a round display gets narrower there, and
+    // the sky needs the room.
+    const int middle = bounds.origin.y + (bounds.size.h - slot.h) / 2;
+    const int lowest = unobstructed.origin.y + unobstructed.size.h - slot.h;
+    const int top    = middle < lowest ? middle : lowest;
+
+    const int shadow_above = slot.h / SHADOW_ABOVE_DIVISOR;
+    prv_draw_sky(ctx, GRect(bounds.origin.x, bounds.origin.y, bounds.size.w,
+                            top - shadow_above - bounds.origin.y));
 
     // The band runs from one edge of the display to the other.
-    graphics_context_set_fill_color(ctx,
-                                    PBL_IF_COLOR_ELSE(GColorRed, GColorWhite));
+    graphics_context_set_fill_color(ctx, GColorRed);
     graphics_fill_rect(ctx, GRect(bounds.origin.x, top, bounds.size.w, slot.h),
                        0, GCornerNone);
 
@@ -253,8 +180,16 @@ static void prv_time_layer_update(Layer *layer, GContext *ctx) {
         return;
     }
 
-    prv_draw_shadow(frame, top - 1, -1, slot.h / SHADOW_ABOVE_DIVISOR);
-    prv_draw_shadow(frame, top + slot.h, 1, slot.h / SHADOW_BELOW_DIVISOR);
+    prv_draw_shadow(frame, top - 1, -1, shadow_above);
+    const int shadow_below = slot.h / SHADOW_BELOW_DIVISOR;
+    prv_draw_shadow(frame, top + slot.h, 1, shadow_below);
+
+    // The forecast gets what is left, which is nothing next to Quick View.
+    const int below = top + slot.h + shadow_below;
+    forecast_draw(frame,
+                  GRect(bounds.origin.x, below, bounds.size.w,
+                        unobstructed.origin.y + unobstructed.size.h - below),
+                  time(NULL));
 
     uint32_t random = s_seed;
     for (int i = 0; i < TIME_DIGITS; i++) {
@@ -288,18 +223,12 @@ static void prv_tick_handler(struct tm *tick_time, TimeUnits units_changed) {
     prv_update_time(tick_time);
 }
 
-// aplite has no Quick View, and its SDK drops the subscription that uses this.
-__attribute__((unused)) static void prv_unobstructed_change(
-    AnimationProgress progress, void *context) {
+static void prv_unobstructed_change(AnimationProgress progress,
+                                    void             *context) {
     layer_mark_dirty(s_time_layer);
 }
 
-static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
-    const Tuple *tuple = dict_find(iterator, MESSAGE_KEY_STYLE);
-    if (!tuple) {
-        return;
-    }
-
+static void prv_receive_style(const Tuple *tuple) {
     // Clay sends the value of a radio button as text.
     const int style = tuple->type == TUPLE_CSTRING ? atoi(tuple->value->cstring)
                                                    : (int)tuple->value->int32;
@@ -317,8 +246,18 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
     }
 }
 
+static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
+    const Tuple *style = dict_find(iterator, MESSAGE_KEY_STYLE);
+    if (style) {
+        prv_receive_style(style);
+    }
+    if (weather_receive(iterator)) {
+        layer_mark_dirty(s_time_layer);
+    }
+}
+
 static void prv_inbox_dropped(AppMessageResult reason, void *context) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Settings message dropped: %d", reason);
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Message dropped: %d", reason);
 }
 
 static void prv_load_settings(void) {
@@ -337,6 +276,8 @@ static void prv_window_load(Window *window) {
     layer_set_update_proc(s_time_layer, prv_time_layer_update);
     layer_add_child(window_layer, s_time_layer);
     prv_load_style();
+    sky_init();
+    labels_init();
 
     const time_t now = time(NULL);
     prv_update_time(localtime(&now));
@@ -353,15 +294,17 @@ static void prv_window_unload(Window *window) {
     unobstructed_area_service_unsubscribe();
     tick_timer_service_unsubscribe();
     layer_destroy(s_time_layer);
+    labels_deinit();
+    sky_deinit();
     prv_unload_style();
 }
 
 static void prv_init(void) {
     prv_load_settings();
+    weather_init();
 
     s_window = window_create();
-    window_set_background_color(
-        s_window, PBL_IF_COLOR_ELSE(GColorDarkCandyAppleRed, GColorLightGray));
+    window_set_background_color(s_window, GColorDarkCandyAppleRed);
     window_set_window_handlers(s_window, (WindowHandlers){
                                              .load   = prv_window_load,
                                              .unload = prv_window_unload,
@@ -371,7 +314,7 @@ static void prv_init(void) {
 
     app_message_register_inbox_received(prv_inbox_received);
     app_message_register_inbox_dropped(prv_inbox_dropped);
-    const int inbox_size  = 128;
+    const int inbox_size  = 256;
     const int outbox_size = 64;
     app_message_open(inbox_size, outbox_size);
 }

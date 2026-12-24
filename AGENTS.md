@@ -8,13 +8,9 @@ This is a Pebble smartwatch application written in C using the Pebble SDK.
 
 ## Supported Platforms
 
-The app targets multiple Pebble watch models:
-- aplite (Pebble classic)
-- basalt (Pebble Time)
-- chalk (Pebble Time Round)
-- diorite (Pebble 2)
+The app targets two Pebble watch models:
+
 - emery (Pebble Time 2)
-- flint (Pebble 2 Duo)
 - gabbro (Pebble Round 2)
 
 Alloy (embedded JavaScript) projects run on emery and gabbro only.
@@ -29,7 +25,7 @@ pebble build
 pebble clean
 
 # Install the app on specific emulator
-pebble install --emulator basalt
+pebble install --emulator emery
 
 # Screenshot the running emulator
 pebble screenshot --scale 6 --no-open screenshot.png
@@ -53,16 +49,16 @@ pebble screenshot --scale 6 --no-open screenshot.png   # check the new state
 
 Only keep a connection open (`pebble logs`, `--logs`) while you actually need its output. On a physical watch (`--phone` / `--cloudpebble`), an open log stream keeps Bluetooth active and drains the battery of the watch and phone. Leave out `--logs` when you only need to install, and stop any log stream as soon as you have what you need.
 
-Repeat with `--emulator <platform>` for each platform in `targetPlatforms` in package.json. Round displays (chalk, gabbro) and the smaller aplite/diorite screens need their own check.
+Repeat with `--emulator <platform>` for each platform in `targetPlatforms` in package.json. The round display of gabbro needs its own check.
 
 ### Headless Environments
 
 If you're running in an environment without a window server (e.g., headless Linux, Docker, CI), you must add `--vnc` to **all commands that interact with the emulator**. This includes app installs, screenshots, button presses, and any `emu-*` commands:
 
 ```bash
-pebble install --emulator basalt --vnc
+pebble install --emulator emery --vnc
 pebble screenshot --vnc --scale 6 --no-open screenshot.png
-pebble emu-button --emulator basalt --vnc click select
+pebble emu-button --emulator emery --vnc click select
 ```
 
 The `--vnc` flag enables a VNC-based display backend that doesn't require X11.
@@ -75,6 +71,7 @@ src/pkjs/        - PebbleKitJS files (currently empty)
 worker_src/c/    - Worker source files (optional, not present)
 resources/       - Images, fonts, and other resources (not present)
 ```
+
 ## Configuration
 
 By default, this project is initialized as a watchface. To make it an app, replace "watchface": true with "watchface": false in package.json.
@@ -94,10 +91,12 @@ The full Pebble SDK documentation is available at https://developer.repebble.com
 An index of every page is at https://developer.repebble.com/llms.txt. Use it to discover what's available. Every page also has a Markdown version: append `.md` to any documentation URL to fetch plain Markdown instead of HTML (e.g. `https://developer.repebble.com/guides/events-and-services/buttons.md`). Prefer the `.md` form when reading docs.
 
 Main Categories:
+
 - Tutorials - Step-by-step learning (C watchface tutorial in 5 parts, advanced topics)
 - Developer Guides - Comprehensive reference organized by topic
 
 Key Sections:
+
 - App Resources - Images, fonts, vector graphics, 256 resource limit
 - User Interfaces - Layer hierarchy, TextLayer, MenuLayer, round vs rectangular displays
 - Events & Services - Buttons, accelerometer, compass, health data, background workers
@@ -109,6 +108,7 @@ Key Sections:
 - App Store Publishing - Submission requirements, assets, analytics
 
 Key Entry Points:
+
 - https://developer.repebble.com/tutorials/watchface-tutorial/part1 - C development start
 - https://developer.repebble.com/guides/events-and-services/buttons - Button handling
 - https://developer.repebble.com/guides/user-interfaces/layers - UI foundations
@@ -136,6 +136,7 @@ pebble emu-button click up --repeat 3 --interval 100
 ```
 
 **Actions:**
+
 - `click` - Press then release (use `--duration` for long press)
 - `push` - Hold button down (use `release` to let go)
 - `release` - Release all buttons
@@ -143,6 +144,7 @@ pebble emu-button click up --repeat 3 --interval 100
 **Buttons:** `back`, `up`, `select`, `down`
 
 **Best Practices:**
+
 - Use `click` for normal navigation and selection
 - Use `click --duration 2000` for long press (e.g., back button to exit)
 - Use `--repeat` to scroll through menus instead of multiple commands

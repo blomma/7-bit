@@ -1,0 +1,60 @@
+{
+  "name": "ascii",
+  "author": "MakeAwesomeHappen",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
+  "pebble": {
+    "displayName": "ascii",
+    "uuid": "d1efd17d-fd1e-482c-a9f2-2618cce9a41a",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "aplite",
+      "basalt",
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "messageKeys": [
+      "STYLE"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "raw",
+          "name": "DIGITS_MOSAIC",
+          "file": "digits/mosaic.bin"
+        },
+        {
+          "type": "raw",
+          "name": "DIGITS_EXTRUDED",
+          "file": "digits/extruded.bin"
+        },
+        {
+          "type": "raw",
+          "name": "DIGITS_PACKED",
+          "file": "digits/packed.bin"
+        },
+        {
+          "type": "raw",
+          "name": "DIGITS_STACKED",
+          "file": "digits/stacked.bin"
+        }
+      ]
+    },
+    "capabilities": [
+      "configurable"
+    ]
+  }
+}

@@ -153,11 +153,11 @@ bool weather_day(time_t now, int index, Day *day) {
     }
     const uint8_t *bytes = s_weather.forecast + entry * BYTES_PER_DAY;
     day->noon            = s_weather.forecast_start + entry * SECONDS_PER_DAY +
-                SECONDS_PER_DAY / 2;
-    day->high      = prv_read_int16(bytes);
-    day->low       = prv_read_int16(bytes + 2);
-    day->condition = prv_condition(bytes[4]);
-    day->rain      = bytes[5];
+                           SECONDS_PER_DAY / 2;
+    day->high            = prv_read_int16(bytes);
+    day->low             = prv_read_int16(bytes + 2);
+    day->condition       = prv_condition(bytes[4]);
+    day->rain            = bytes[5];
     return true;
 }
 

@@ -110,6 +110,28 @@ once:
 }
 ```
 
+## Formatting the C code
+
+The C sources follow `.clang-format` in the repository root. Use `clang-format`
+version 23, which `clang-format --version` shows. On a Mac, Homebrew installs it:
+
+```sh
+brew install clang-format
+```
+
+`uv tool install clang-format==23.1.8` installs it on any system. Then run:
+
+```sh
+clang-format src/c/sky.c | diff src/c/sky.c -  # show what it would change
+clang-format -i src/c/sky.c                    # reformat a file in place
+clang-format -i src/c/*.c src/c/*.h            # reformat the whole codebase
+```
+
+Other versions lay out some of the code differently with the same
+`.clang-format`, among them version 21, which `xcrun clang-format` runs from
+Xcode. A file last formatted with another version can therefore change in places
+you didn't edit. Commit those changes on their own, apart from any other change.
+
 ## Target platforms
 
 The watchface supports **emery** (Pebble Time 2) and **gabbro** (Pebble Round 2).

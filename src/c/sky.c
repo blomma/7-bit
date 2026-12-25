@@ -370,8 +370,8 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
     // of the characters.
     const Shape sun  = prv_disc(center, radius);
     const Look  look = {
-         .lit    = {.paper = GColorWhite, .ink = GColorSunsetOrange},
-         .is_lit = prv_is_sun_lit,
+        .lit    = {.paper = GColorWhite, .ink = GColorSunsetOrange},
+        .is_lit = prv_is_sun_lit,
     };
     prv_draw_shape(frame, &sun, &look, random);
 
@@ -408,9 +408,9 @@ static void prv_draw_moon(GBitmap *frame, GPoint center, int radius,
         edges[dy + radius]   = half_width * cosine / TRIG_MAX_RATIO;
     }
     // The glint starts and ends where it reaches none of the characters.
-    const GSize cell = characters_slot_size(s_data);
-    const int   end  = radius * 3 / 2 + prv_glint_spread(radius) +
-                    prv_glint_reach(radius) + (cell.w + cell.h) / 2;
+    const GSize     cell  = characters_slot_size(s_data);
+    const int       end   = radius * 3 / 2 + prv_glint_spread(radius) +
+                            prv_glint_reach(radius) + (cell.w + cell.h) / 2;
     const MoonLight light = {
         .is_waxing = prv_is_waxing(angle),
         .edges     = edges,
@@ -420,15 +420,15 @@ static void prv_draw_moon(GBitmap *frame, GPoint center, int radius,
     // The colors of the lit side and of the dark side.
     const Shape moon = prv_disc(center, radius);
     const Look  look = {
-         .lit      = {.paper = GColorWhite,
-                      .ink   = GColorLightGray,
-                      .glint = GColorWhite},
-         .shaded   = {.paper = GColorBlack,
-                      .ink   = GColorDarkGray,
-                      .glint = GColorLightGray},
-         .is_lit   = prv_is_moon_lit,
-         .is_glint = prv_is_moon_glint,
-         .context  = &light,
+        .lit      = {.paper = GColorWhite,
+                     .ink   = GColorLightGray,
+                     .glint = GColorWhite},
+        .shaded   = {.paper = GColorBlack,
+                     .ink   = GColorDarkGray,
+                     .glint = GColorLightGray},
+        .is_lit   = prv_is_moon_lit,
+        .is_glint = prv_is_moon_glint,
+        .context  = &light,
     };
     prv_draw_shape(frame, &moon, &look, random);
 }
@@ -448,10 +448,10 @@ static void prv_draw_cloud(GBitmap *frame, GPoint center, int size,
     // How far up the shade at the bottom of the cloud reaches.
     const int  shade = 6 * size / UNITS;
     const Look look  = {
-         .lit     = {.paper = GColorWhite, .ink = GColorLightGray},
-         .shaded  = {.paper = GColorLightGray, .ink = GColorDarkGray},
-         .is_lit  = prv_is_cloud_lit,
-         .context = &shade,
+        .lit     = {.paper = GColorWhite, .ink = GColorLightGray},
+        .shaded  = {.paper = GColorLightGray, .ink = GColorDarkGray},
+        .is_lit  = prv_is_cloud_lit,
+        .context = &shade,
     };
     prv_draw_shape(frame, &cloud, &look, random);
 }

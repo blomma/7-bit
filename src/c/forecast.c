@@ -58,7 +58,7 @@ static void prv_draw_day(GBitmap *frame, const Day *day, int center, int top) {
     // draw the rain where the weekday ends. The "false" is for no outline.
     const GSize weekday_size = labels_text_size(weekday);
     const GSize rain_size    = labels_text_size(rain);
-    const int   left = prv_center(center, weekday_size.w + rain_size.w);
+    const int   left         = prv_center(center, weekday_size.w + rain_size.w);
     labels_draw_text(frame, weekday, GPoint(left, top), GColorWhite, false);
     labels_draw_text(frame, rain, GPoint(left + weekday_size.w, top),
                      GColorMelon, false);

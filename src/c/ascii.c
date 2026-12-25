@@ -297,8 +297,7 @@ static void prv_tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 }
 
 // While Timeline Quick View slides in or out.
-static void prv_unobstructed_change(AnimationProgress progress,
-                                    void             *context) {
+static void prv_unobstructed_change(AnimationProgress progress, void *context) {
     layer_mark_dirty(s_time_layer);
 }
 

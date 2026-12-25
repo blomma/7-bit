@@ -10,8 +10,7 @@ typedef enum {
 } LabelSet;
 
 // The same characters, in the same order, as TEXT in tools/make_labels.py.
-static const char TEXT[] =
-    "0123456789-%:" DEGREE_SIGN "ADEFHILMNORSTUW";
+static const char TEXT[] = "0123456789-%:" DEGREE_SIGN "ADEFHILMNORSTUW";
 
 // The data of the file, NULL while it is not loaded.
 static uint8_t *s_data;

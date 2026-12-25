@@ -104,7 +104,7 @@ bool weather_receive(DictionaryIterator *iterator) {
     // Without a forecast the phone leaves out both of these.
     s_weather.forecast_days = 0;
     if (start && forecast && forecast->type == TUPLE_BYTE_ARRAY) {
-        const int days = forecast->length / BYTES_PER_DAY;
+        const int days           = forecast->length / BYTES_PER_DAY;
         s_weather.forecast_start = start->value->int32;
         s_weather.forecast_days  = days < FORECAST_DAYS ? days : FORECAST_DAYS;
         memcpy(s_weather.forecast, forecast->value->data,
@@ -167,8 +167,8 @@ bool weather_is_night(time_t now) {
         // day.
         const int32_t since_sunrise =
             prv_modulo((int32_t)now - s_weather.sunrise, SECONDS_PER_DAY);
-        const int32_t day_length = prv_modulo(
-            s_weather.sunset - s_weather.sunrise, SECONDS_PER_DAY);
+        const int32_t day_length =
+            prv_modulo(s_weather.sunset - s_weather.sunrise, SECONDS_PER_DAY);
         return since_sunrise >= day_length;
     }
     const int hour = localtime(&now)->tm_hour;

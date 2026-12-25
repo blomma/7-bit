@@ -13,6 +13,7 @@ typedef enum {
 static const char TEXT[] =
     "0123456789-%:" DEGREE_SIGN "ADEFHILMNORSTUW";
 
+// The data of the file, NULL while it is not loaded.
 static uint8_t *s_data;
 
 static const uint8_t *prv_glyph(LabelSet set, int index) {
@@ -21,6 +22,8 @@ static const uint8_t *prv_glyph(LabelSet set, int index) {
 
 // The glyph of a character, or NULL if it has none, as a space.
 static const uint8_t *prv_text_glyph(char character) {
+    // strchr() gives the place of the character in TEXT, or NULL. Taking away
+    // the start of TEXT leaves its number, which is that of its glyph too.
     const char *found = strchr(TEXT, character);
     return found ? prv_glyph(SET_TEXT, found - TEXT) : NULL;
 }
@@ -47,6 +50,8 @@ GSize labels_text_size(const char *text) {
     if (!s_data) {
         return GSizeZero;
     }
+    // Text in C is a row of characters that ends in a 0. So *c is false at the
+    // end, which stops the loop.
     int width = 0;
     for (const char *c = text; *c; c++) {
         width += prv_advance(prv_text_glyph(*c));
@@ -61,6 +66,7 @@ void labels_draw_text(GBitmap *frame, const char *text, GPoint origin,
     }
     // All the outlines go first, so that none covers the character before it.
     for (int pass = outlined ? 0 : 1; pass < 2; pass++) {
+        // Where the next character goes. After each one it moves to the right.
         GPoint at = origin;
         for (const char *c = text; *c; c++) {
             const uint8_t *glyph = prv_text_glyph(*c);
@@ -74,6 +80,7 @@ void labels_draw_text(GBitmap *frame, const char *text, GPoint origin,
     }
 }
 
+// An icon is drawn just like a character, and always in white.
 static void prv_draw_icon(GBitmap *frame, LabelSet set, int index,
                           GPoint origin) {
     if (s_data) {

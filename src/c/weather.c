@@ -1,3 +1,8 @@
+// Keeps the last weather that the phone sent, and answers questions about it
+// for the drawing code. src/pkjs/weather.js is the other side of this.
+//
+// Times are in seconds since the start of 1970, as time() gives them.
+
 #include "weather.h"
 
 #define PERSIST_KEY_WEATHER 2
@@ -19,6 +24,8 @@
 #define FORECAST_DAYS 3
 #define BYTES_PER_DAY 6
 
+// Everything we know about the weather. It is saved in one piece, at most 256
+// bytes. After a change to its size, what was saved before is ignored.
 typedef struct {
     int32_t received;
     // Both are 0 if they are not known.
@@ -35,6 +42,7 @@ typedef struct {
 
 static Weather s_weather;
 
+// Whether the weather is recent enough to show.
 static bool prv_is_current(time_t now) {
     // The clock may have been set back since.
     const int32_t age = (int32_t)now - s_weather.received;
@@ -56,6 +64,7 @@ static Condition prv_condition(int32_t code) {
                                                : CONDITION_UNKNOWN;
 }
 
+// Puts two bytes together into one number, the low byte first.
 static int16_t prv_read_int16(const uint8_t *bytes) {
     return (int16_t)(bytes[0] | bytes[1] << 8);
 }
@@ -75,12 +84,14 @@ bool weather_receive(DictionaryIterator *iterator) {
     const Tuple *feels_like  = dict_find(iterator, MESSAGE_KEY_FEELS_LIKE);
     const Tuple *start       = dict_find(iterator, MESSAGE_KEY_FORECAST_START);
     const Tuple *forecast    = dict_find(iterator, MESSAGE_KEY_FORECAST);
+    // A message without these has something else in it, such as the style.
     if (!condition || !temperature || temperature->type != TUPLE_CSTRING ||
         !sunrise || !sunset || !feels_like ||
         feels_like->type != TUPLE_CSTRING) {
         return false;
     }
 
+    // The message is gone after this function, so copy what is in it.
     s_weather.condition = prv_condition(condition->value->int32);
     s_weather.sunrise   = sunrise->value->int32;
     s_weather.sunset    = sunset->value->int32;

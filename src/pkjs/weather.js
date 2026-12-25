@@ -1,6 +1,9 @@
 // Reads the weather from the weather plugin that the user has chosen in the
 // Pebble app, and passes it on to the watch.
 
+// From start to end: subscribe() asks for the weather, toMessage() turns what
+// comes in into a message, and send() sends it, again and again.
+
 // The values match the Condition enum in src/c/weather.h.
 var CONDITIONS = {
   unknown: 0,
@@ -29,6 +32,7 @@ var FORECAST_DAYS = 3;
 var DEGREES_UNKNOWN = 0x7fff;
 var RAIN_UNKNOWN = 0xff;
 
+// What to ask the plugin for.
 var PROPERTIES = [
   'temperature',
   'feels_like',
@@ -44,6 +48,7 @@ var PROPERTIES = [
 var latest = null;
 var timer = null;
 
+// Calls send() after a delay, instead of any earlier plan to do so.
 function schedule(delay) {
   clearTimeout(timer);
   timer = setTimeout(send, delay);
@@ -66,6 +71,7 @@ function read(properties, name, shape, field) {
   return property && property[shape] ? property[shape][field] : undefined;
 }
 
+// The value as a whole number, or "unknown" if there is no value.
 function round(value, unknown) {
   return typeof value === 'number' ? Math.round(value) : unknown;
 }
@@ -105,6 +111,8 @@ function toForecast(properties, today) {
   var count = Math.min(FORECAST_DAYS, Math.max(highs.length, lows.length));
 
   var bytes = [];
+  // A byte is too small for degrees below zero and "unknown", so they take two,
+  // the low one first.
   function pushDegrees(value) {
     var degrees = round(value, DEGREES_UNKNOWN);
     bytes.push(degrees & 0xff, (degrees >> 8) & 0xff);
@@ -118,6 +126,7 @@ function toForecast(properties, today) {
   return bytes;
 }
 
+// The message for the watch. weather_receive() in src/c/weather.c reads it.
 function toMessage(properties) {
   var code = read(properties, 'condition_code', 'longText', 'text') ||
     read(properties, 'condition_code', 'shortText', 'text');

@@ -4,6 +4,9 @@
 // so that the page can show them, and take changes, while the watch is out of
 // reach.
 
+// Pebble.sendAppMessage(message, onSuccess, onFailure) sends to the watch. It
+// returns at once, and calls one of the two functions later.
+
 var STORAGE_KEY = 'settings';
 
 // In the order of the Style enum in src/c/ascii.c. tools/config_previews.py
@@ -126,6 +129,7 @@ function sync() {
   });
 }
 
+// The page was opened. respond() is how to give it an answer.
 function onLoad(respond) {
   waiting.push(respond);
   if (waiting.length === 1) {
@@ -134,6 +138,7 @@ function onLoad(respond) {
   }
 }
 
+// A style was chosen on the page.
 function onSave(message, respond) {
   if (!isStyle(message.style)) {
     respond({ error: 'unknown style: ' + message.style });

@@ -1,3 +1,15 @@
+// Draws what is above the band. sky_draw(), at the bottom, is the place to
+// start: it looks at the weather and calls the functions above it, from what is
+// furthest away to what is closest.
+//
+// Easy to change: how long the sky moves (ANIMATION_MS), how much rain and snow
+// falls (SCENES), how many stars there are (STARS_SHARE), and the colors, which
+// all start with GColor.
+//
+// A full circle is TRIG_MAX_ANGLE, not 360. sin_lookup() and cos_lookup() give
+// -TRIG_MAX_RATIO to TRIG_MAX_RATIO, not -1 to 1. So the code divides by it:
+// "10 * sin_lookup(a) / TRIG_MAX_RATIO" goes from -10 to 10.
+
 #include "sky.h"
 
 #include "characters.h"
@@ -6,8 +18,10 @@
 
 // Lengths are given in parts of the height of the area, so that everything
 // shrinks along with it when Timeline Quick View takes a part of the display.
+// So "16 * size / UNITS" is 16/64, or a quarter, of the height.
 #define UNITS 64
 
+// The width of the black outline around the sun, the moon and the clouds.
 #define OUTLINE 2
 
 // How long the sky moves.
@@ -44,6 +58,7 @@ typedef struct {
 
 #define MAX_CIRCLES 4
 
+// One or more circles that together make up the sun, the moon or a cloud.
 typedef struct {
     int    count;
     Circle circles[MAX_CIRCLES];
@@ -60,6 +75,11 @@ typedef struct {
 
 // How a shape is colored. What belongs to a character is decided for all of it,
 // the rest for each pixel.
+//
+// is_lit and is_glint are functions, stored in a variable. This way
+// prv_draw_shape() can draw the sun, the moon and the clouds, and each brings
+// its own way to tell what is lit. The context is any extra data that such a
+// function needs. "void *" is a pointer to something of any type.
 typedef struct {
     Side lit;
     Side shaded;
@@ -122,6 +142,7 @@ static const Scene SCENES[CONDITION_COUNT] = {
     [CONDITION_RAIN_AND_SNOW] = {CLOUDS_ALL, 48, 40},
 };
 
+// The same for the stars: out of 256 cells, how many get one.
 #define STARS_SHARE 24
 
 // Where a cloud is, in units: how far to the side of the sun or the moon, and
@@ -164,6 +185,8 @@ static bool prv_shape_contains(const Shape *shape, int x, int y, int margin) {
         return false;
     }
     for (int i = 0; i < shape->count; i++) {
+        // Pythagoras: a point is in a circle if dx * dx + dy * dy is at most
+        // the radius times itself.
         const Circle *circle = &shape->circles[i];
         const int     dx     = x - circle->x;
         const int     dy     = y - circle->y;
@@ -175,6 +198,7 @@ static bool prv_shape_contains(const Shape *shape, int x, int y, int margin) {
     return false;
 }
 
+// The smallest rectangle around the shape.
 static GRect prv_shape_bounds(const Shape *shape) {
     int left = INT16_MAX, top = INT16_MAX, right = INT16_MIN;
     for (int i = 0; i < shape->count; i++) {
@@ -186,6 +210,7 @@ static GRect prv_shape_bounds(const Shape *shape) {
     return GRect(left, top, right - left + 1, shape->bottom - top + 1);
 }
 
+// A shape of only one circle, for the sun and the moon.
 static Shape prv_disc(GPoint center, int radius) {
     return (Shape){
         .count   = 1,
@@ -209,11 +234,15 @@ static void prv_draw_shape(GBitmap *frame, const Shape *shape, const Look *look,
     const int   right  = bounds.origin.x + bounds.size.w;
     const int   bottom = bounds.origin.y + bounds.size.h;
 
+    // First the background and the outline, pixel by pixel.
     for (int y = bounds.origin.y - OUTLINE; y < bottom + OUTLINE; y++) {
         const GBitmapDataRowInfo pixels = characters_frame_row(frame, y);
         const int first = prv_max(bounds.origin.x - OUTLINE, pixels.min_x);
         const int last  = prv_min(right + OUTLINE - 1, pixels.max_x);
         for (int x = first; x <= last; x++) {
+            // In the shape goes its background, and just outside it the
+            // outline. Further out nothing is drawn, so what is behind it
+            // stays.
             if (prv_shape_contains(shape, x, y, 0)) {
                 pixels.data[x] = prv_side(shape, look, x, y)->paper.argb;
             } else if (prv_shape_contains(shape, x, y, OUTLINE)) {
@@ -222,9 +251,12 @@ static void prv_draw_shape(GBitmap *frame, const Shape *shape, const Look *look,
         }
     }
 
+    // Then the characters on top, in a grid of cells. Only the pixels that are
+    // in the shape are drawn.
     const int rows    = (bounds.size.h + cell.h - 1) / cell.h;
     const int columns = (bounds.size.w + cell.w - 1) / cell.w;
     for (int i = 0; i < rows * columns; i++) {
+        // Cell number i, counting from the top left, row by row.
         const int      row    = i / columns;
         const int      column = i % columns;
         const uint8_t *glyph =
@@ -233,6 +265,8 @@ static void prv_draw_shape(GBitmap *frame, const Shape *shape, const Look *look,
             look->is_glint && look->is_glint(shape, column, row, look->context);
         const int left = bounds.origin.x + column * cell.w + glyph[0];
         const int top  = bounds.origin.y + row * cell.h + glyph[1];
+        // Like characters_draw_glyph(), but each pixel gets the color of the
+        // side that it is on, and those outside the shape are left out.
         for (int glyph_row = 0; glyph_row < glyph[3]; glyph_row++) {
             const int                y      = top + glyph_row;
             const GBitmapDataRowInfo pixels = characters_frame_row(frame, y);
@@ -248,6 +282,8 @@ static void prv_draw_shape(GBitmap *frame, const Shape *shape, const Look *look,
     }
 }
 
+// The SDK has no square root. This counts up to it, which is fast enough for
+// numbers this small.
 static int prv_square_root(int value) {
     int root = 0;
     while ((root + 1) * (root + 1) <= value) {
@@ -330,6 +366,8 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
     const int           ray_count = 8;
     const GSize         cell      = characters_slot_size(s_data);
 
+    // The disc. "paper" is the color behind the characters and "ink" the color
+    // of the characters.
     const Shape sun  = prv_disc(center, radius);
     const Look  look = {
         .lit    = {.paper = GColorWhite, .ink = GColorSunsetOrange},
@@ -337,6 +375,8 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
     };
     prv_draw_shape(frame, &sun, &look, random);
 
+    // The rays: characters in a circle around the disc. The sine of an angle
+    // says how far to the right a ray is, and the cosine how far up.
     const int distance = radius + OUTLINE + cell.h * 3 / 4;
     for (int i = 0; i < ray_count; i++) {
         const int32_t angle = (TRIG_MAX_ANGLE * i + motion) / ray_count;
@@ -348,6 +388,8 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
         const GPoint middle =
             GPoint(center.x + distance * sin_lookup(angle) / TRIG_MAX_RATIO,
                    center.y - distance * cos_lookup(angle) / TRIG_MAX_RATIO);
+        // A glyph is placed by its top left. Going back by half of its size
+        // puts its middle there instead.
         characters_draw_glyph(frame, glyph,
                               GPoint(middle.x - glyph[0] - glyph[2] / 2,
                                      middle.y - glyph[1] - glyph[3] / 2),
@@ -357,6 +399,8 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
 
 static void prv_draw_moon(GBitmap *frame, GPoint center, int radius,
                           int32_t angle, int32_t motion, uint32_t *random) {
+    // The line between light and dark, for each row of the moon. It is half of
+    // an ellipse, wide at new and full moon and straight at half moon.
     int16_t       edges[2 * radius + 1];
     const int32_t cosine = cos_lookup(angle);
     for (int dy = -radius; dy <= radius; dy++) {
@@ -373,6 +417,7 @@ static void prv_draw_moon(GBitmap *frame, GPoint center, int radius,
         .glint     = -end + 2 * end * (motion % MOTION_RUN) / MOTION_RUN,
         .seed      = *random,
     };
+    // The colors of the lit side and of the dark side.
     const Shape moon = prv_disc(center, radius);
     const Look  look = {
         .lit      = {.paper = GColorWhite,
@@ -391,6 +436,7 @@ static void prv_draw_moon(GBitmap *frame, GPoint center, int radius,
 // The size is the height of the area that the cloud is made for.
 static void prv_draw_cloud(GBitmap *frame, GPoint center, int size,
                            uint32_t *random) {
+    // A copy of CLOUD, turned from units into pixels at the right place.
     Shape cloud  = CLOUD;
     cloud.bottom = center.y + CLOUD.bottom * size / UNITS;
     for (int i = 0; i < cloud.count; i++) {
@@ -399,6 +445,7 @@ static void prv_draw_cloud(GBitmap *frame, GPoint center, int size,
         circle->y      = center.y + circle->y * size / UNITS;
         circle->radius = circle->radius * size / UNITS;
     }
+    // How far up the shade at the bottom of the cloud reaches.
     const int  shade = 6 * size / UNITS;
     const Look look  = {
         .lit     = {.paper = GColorWhite, .ink = GColorLightGray},
@@ -441,6 +488,9 @@ static int prv_drop_waver(uint32_t random, int32_t motion) {
 static void prv_draw_drop(GBitmap *frame, GRect area, GPoint cell,
                           const uint8_t *glyph, uint32_t random,
                           int32_t motion) {
+    // First how far down the drop is. A "/" leans to the left on its way down,
+    // so for each cell that it falls it also goes a cell to the left. Past the
+    // edge it comes back in on the other side.
     const GSize size    = characters_slot_size(s_data);
     const int   columns = (area.size.w + size.w - 1) / size.w + 1;
     const int   y       = prv_fall(area, cell.y, motion);
@@ -456,6 +506,7 @@ static void prv_draw_drop(GBitmap *frame, GRect area, GPoint cell,
 static void prv_draw_flake(GBitmap *frame, GRect area, GPoint cell,
                            const uint8_t *glyph, uint32_t random,
                            int32_t motion) {
+    // It sways by at most this many pixels, while prv_fall() moves it down.
     const int reach = characters_slot_size(s_data).w * 2 / 3;
     const int sway  = reach * sin_lookup(motion) / TRIG_MAX_RATIO;
     characters_draw_glyph(frame, glyph,
@@ -473,6 +524,8 @@ static void prv_draw_star(GBitmap *frame, GRect area, GPoint cell,
     const int start = 1 + random % (steps - dim);
     const int step  = motion % MOTION_RUN * steps / MOTION_RUN;
     const int since = step - start;
+    // Mostly it has its normal color. It is darker just before and after it is
+    // out, and while it is out nothing is drawn.
     if (since < 0 || since >= dim) {
         characters_draw_glyph(frame, glyph, cell, GColorMelon);
     } else if (since == 0 || since == dim - 1) {
@@ -486,6 +539,8 @@ static void prv_scatter(GBitmap *frame, GRect area, SkySet set, int share,
     const GSize cell   = characters_slot_size(s_data);
     const int   right  = area.origin.x + area.size.w;
     const int   bottom = area.origin.y + area.size.h;
+    // Goes past every cell, and a random number decides whether it gets a
+    // character. "draw" is one of the three functions above.
     for (int y = area.origin.y; y < bottom; y += cell.h) {
         for (int x = area.origin.x; x < right; x += cell.w) {
             const uint32_t number = characters_random(random);
@@ -515,6 +570,7 @@ static const uint8_t *prv_temperature_glyph(char character) {
 static void prv_draw_temperature(GBitmap *frame, GPoint center, int left,
                                  int room, const char *temperature,
                                  const char *feels_like) {
+    // Measure the digits, to be able to center them.
     const int gap    = 2;
     int       width  = -gap;
     int       height = 0;
@@ -531,6 +587,8 @@ static void prv_draw_temperature(GBitmap *frame, GPoint center, int left,
         return;
     }
 
+    // The small text goes below the digits, if there is room for it. The center
+    // moves up a little, so that the two together are in the middle.
     char text[16];
     snprintf(text, sizeof(text), "FEELS %s" DEGREE_SIGN, feels_like);
     const GSize size     = labels_text_size(text);
@@ -543,6 +601,7 @@ static void prv_draw_temperature(GBitmap *frame, GPoint center, int left,
                          GColorWhite, true);
     }
 
+    // The digits, from left to right, and then the degree sign.
     GPoint origin = GPoint(center.x - width / 2, center.y - height / 2);
     for (const char *c = temperature; *c; c++) {
         const uint8_t *glyph = prv_temperature_glyph(*c);
@@ -552,6 +611,11 @@ static void prv_draw_temperature(GBitmap *frame, GPoint center, int left,
     characters_draw_glyph_with_ink(frame, prv_temperature_glyph(DEGREE_SIGN[0]),
                                    origin, INK_OUTLINED);
 }
+
+// The animation. Pebble calls prv_animation_update() many times in a row, with
+// a progress that goes from 0 to ANIMATION_NORMALIZED_MAX. Each time s_motion
+// gets a new value and the display is drawn again. Nothing else changes: every
+// part of the sky works out its own place from s_motion.
 
 static void prv_move(int32_t distance) {
     s_motion = (s_motion_start + distance) % MOTION_PERIOD;
@@ -612,6 +676,7 @@ void sky_draw(GBitmap *frame, GRect area, time_t now, uint32_t seed) {
         return;
     }
 
+    // Collect all that decides how the sky looks.
     const Condition condition   = weather_condition(now);
     const Scene    *scene       = &SCENES[condition];
     const char     *temperature = weather_temperature(now);
@@ -642,10 +707,14 @@ void sky_draw(GBitmap *frame, GRect area, time_t now, uint32_t seed) {
     }
 
     // The sun or the moon, with the temperature to the right of it.
+    // Without a temperature it goes in the middle. The numbers are in units: 38
+    // to the left, 34 down.
     const bool   has_temperature = temperature[0] != '\0';
     const GPoint body =
         GPoint(middle - (has_temperature ? 38 * size / UNITS : 0),
                area.origin.y + 34 * size / UNITS);
+    // The third value is the radius. The sun is smaller, as it needs room for
+    // its rays.
     if (is_night || !is_known) {
         prv_draw_moon(frame, body, 23 * size / UNITS, moon_angle, motion,
                       &random);
@@ -671,6 +740,7 @@ void sky_draw(GBitmap *frame, GRect area, time_t now, uint32_t seed) {
             size * place->size / place->size_divisor, &random);
     }
 
+    // Last, so that it is in front of everything.
     prv_draw_temperature(frame, GPoint(middle + 34 * size / UNITS, body.y),
                          middle + 8 * size / UNITS, size, temperature,
                          weather_feels_like(now));

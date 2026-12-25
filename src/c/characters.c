@@ -1,8 +1,28 @@
 #include "characters.h"
 
+// The data is a long row of bytes. The functions here find a place in it and
+// return a pointer to that place. What is there, by the number in the brackets:
+//
+//   data      [0] slot width  [1] slot height  [2] number of glyphs
+//             [3] number of sets  [4] and on: where each of them is
+//   glyph     [0] x  [1] y  [2] width  [3] height  [4] and on: its pixels
+//   set       [0] ink  [1] number of glyphs  [2] and on: which glyphs
+//   backing   [0] number of rectangles  [1] and on: the rectangles
+//   layout    [0] number of characters  [1] and on: the characters
+//
+// A glyph is the picture of a character. Each of its pixels is a single bit, 1
+// if it is drawn. These work on bits:
+//
+//   a << 3, a >> 3   moves all bits 3 places up, or down
+//   a | b            the bits that are in a, in b or in both
+//   a & b            the bits that are in both, so "a & 1" is the lowest bit
+//   a ^ b            the bits that are in only one of them
+
 // The backing, then the layouts.
 #define ENTRIES_PER_DIGIT (1 + LAYOUTS_PER_DIGIT)
 
+// Copies a file from the resources into memory. malloc() finds room for it, and
+// gives NULL if there is too little left.
 uint8_t *characters_load(uint32_t resource_id) {
     const ResHandle handle = resource_get_handle(resource_id);
     const size_t    size   = resource_size(handle);
@@ -23,6 +43,7 @@ GSize characters_slot_size(const uint8_t *data) {
 // Entry number index of the offsets: the glyphs, then the sets, then the
 // digits.
 static const uint8_t *prv_entry(const uint8_t *data, int index) {
+    // An offset takes two bytes, the low one first. This puts them together.
     const uint8_t *offset = data + 4 + index * 2;
     return data + (offset[0] | offset[1] << 8);
 }
@@ -56,6 +77,8 @@ const uint8_t *characters_pick(const uint8_t *data, const uint8_t *set,
     return characters_glyph(data, set, characters_random(random) % set[1]);
 }
 
+// A well-known recipe, xorshift, that stirs the bits of a number around. The
+// result only looks random: the same start always gives the same numbers.
 uint32_t characters_random(uint32_t *state) {
     *state ^= *state << 13;
     *state ^= *state >> 17;
@@ -64,6 +87,7 @@ uint32_t characters_random(uint32_t *state) {
 }
 
 uint32_t characters_glyph_row(const uint8_t *glyph, int y) {
+    // A byte has 8 pixels. The + 7 rounds the number of bytes up.
     const int row_bytes = (glyph[2] + 7) / 8;
     uint32_t  bits      = 0;
     if (y >= 0 && y < glyph[3]) {
@@ -81,10 +105,15 @@ GBitmapDataRowInfo characters_frame_row(const GBitmap *frame, int y) {
     return gbitmap_get_data_row_info(frame, y);
 }
 
+// Draws one row of a glyph. Each time around it looks at the lowest bit, then
+// moves the others down, until none is left. The checks against min_x and max_x
+// matter: writing past the end of a row would damage other memory.
 static void prv_draw_row(GBitmap *frame, uint32_t bits, int left, int y,
                          GColor color) {
     const GBitmapDataRowInfo row = characters_frame_row(frame, y);
     for (int x = left; bits; x++, bits >>= 1) {
+        // A 1 colors the pixel. A 0 leaves what was there, so what is behind a
+        // character shows through.
         if ((bits & 1) && x >= row.min_x && x <= row.max_x) {
             row.data[x] = color.argb;
         }
@@ -93,6 +122,8 @@ static void prv_draw_row(GBitmap *frame, uint32_t bits, int left, int y,
 
 void characters_draw_glyph(GBitmap *frame, const uint8_t *glyph, GPoint origin,
                            GColor color) {
+    // Row by row, from the top. glyph[0] and glyph[1] are how far the pixels
+    // start from the origin, which puts a "-" halfway up the line, for example.
     for (int y = 0; y < glyph[3]; y++) {
         prv_draw_row(frame, characters_glyph_row(glyph, y), origin.x + glyph[0],
                      origin.y + glyph[1] + y, color);
@@ -103,6 +134,9 @@ void characters_draw_outline(GBitmap *frame, const uint8_t *glyph,
                              GPoint origin) {
     // The outline reaches a pixel further than the glyph on every side.
     for (int y = -1; y <= glyph[3]; y++) {
+        // The rows above, at and below this one, together, and then moved to
+        // the side by 0, 1 and 2 pixels. That is the glyph grown by a pixel all
+        // around.
         const uint32_t near = characters_glyph_row(glyph, y - 1) |
                               characters_glyph_row(glyph, y) |
                               characters_glyph_row(glyph, y + 1);
@@ -114,6 +148,7 @@ void characters_draw_outline(GBitmap *frame, const uint8_t *glyph,
 
 void characters_draw_glyph_with_ink(GBitmap *frame, const uint8_t *glyph,
                                     GPoint origin, Ink ink) {
+    // The outline goes first, so that the character covers the middle of it.
     if (ink == INK_OUTLINED) {
         characters_draw_outline(frame, glyph, origin);
     }

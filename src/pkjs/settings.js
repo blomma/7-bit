@@ -7,24 +7,24 @@
 // Pebble.sendAppMessage(message, onSuccess, onFailure) sends to the watch. It
 // returns at once, and calls one of the two functions later.
 
-var STORAGE_KEY = 'settings';
+var STORAGE_KEY = "settings";
 
-// In the order of the Style enum in src/c/ascii.c. tools/config_previews.py
+// In the order of the Style enum in src/ascii.c. tools/config_previews.py
 // checks that, and writes the pictures of them into the page.
 var STYLES = [
   {
-    name: 'Mosaic',
-    hint: 'Outlines of brackets and slashes, filled with dense symbols'
+    name: "Mosaic",
+    hint: "Outlines of brackets and slashes, filled with dense symbols",
   },
-  { name: 'Extruded', hint: 'Block digits with a lit top edge and a shadow' },
+  { name: "Extruded", hint: "Block digits with a lit top edge and a shadow" },
   {
-    name: 'Packed',
-    hint: 'Square digits filled with characters of every size'
+    name: "Packed",
+    hint: "Square digits filled with characters of every size",
   },
   {
-    name: 'Stacked',
-    hint: 'Square digits of dense symbols that overlap, each with a thin outline'
-  }
+    name: "Stacked",
+    hint: "Square digits of dense symbols that overlap, each with a thin outline",
+  },
 ];
 
 // How long the page waits for the watch before it gets the copy instead.
@@ -39,7 +39,7 @@ var retryTimer = null;
 var pushes = 0;
 
 function isStyle(value) {
-  return typeof value === 'number' && STYLES[value] !== undefined;
+  return typeof value === "number" && STYLES[value] !== undefined;
 }
 
 // The style is null until the watch has told which one it has. It is pending
@@ -49,12 +49,12 @@ function load() {
   try {
     saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
   } catch (error) {
-    console.log('Could not read the settings: ' + error);
+    console.log("Could not read the settings: " + error);
   }
   var known = !!saved && isStyle(saved.style);
   return {
     style: known ? saved.style : null,
-    pending: known && !!saved.pending
+    pending: known && !!saved.pending,
   };
 }
 
@@ -69,7 +69,7 @@ function toPage(live) {
     live: live,
     pending: settings.pending,
     style: settings.style,
-    styles: STYLES
+    styles: STYLES,
   };
 }
 
@@ -86,8 +86,8 @@ function answerWaiting(live) {
 function tellPage() {
   if (waiting.length) {
     answerWaiting(true);
-  } else if (typeof Pebble.sendConfigMessage === 'function') {
-    Pebble.sendConfigMessage({ type: 'state', state: toPage(true) });
+  } else if (typeof Pebble.sendConfigMessage === "function") {
+    Pebble.sendConfigMessage({ type: "state", state: toPage(true) });
   }
 }
 
@@ -97,18 +97,22 @@ function push(onDone) {
   clearTimeout(retryTimer);
   var style = load().style;
   var number = ++pushes;
-  Pebble.sendAppMessage({ STYLE: style }, function () {
-    // Another one may have been sent in the meantime, even of the same style.
-    if (number === pushes) {
-      store({ style: style, pending: false });
+  Pebble.sendAppMessage(
+    { STYLE: style },
+    function () {
+      // Another one may have been sent in the meantime, even of the same style.
+      if (number === pushes) {
+        store({ style: style, pending: false });
+      }
+      onDone(true);
+    },
+    function () {
+      console.log("Could not send the style, trying again");
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(sync, RETRY_MS);
+      onDone(false);
     }
-    onDone(true);
-  }, function () {
-    console.log('Could not send the style, trying again');
-    clearTimeout(retryTimer);
-    retryTimer = setTimeout(sync, RETRY_MS);
-    onDone(false);
-  });
+  );
 }
 
 // Brings the watch and the copy in step: a style that the watch does not have
@@ -141,7 +145,7 @@ function onLoad(respond) {
 // A style was chosen on the page.
 function onSave(message, respond) {
   if (!isStyle(message.style)) {
-    respond({ error: 'unknown style: ' + message.style });
+    respond({ error: "unknown style: " + message.style });
     return;
   }
   store({ style: message.style, pending: true });
@@ -152,12 +156,12 @@ function onSave(message, respond) {
 
 function onConfigMessage(event) {
   var message = event.data || {};
-  if (message.type === 'load') {
+  if (message.type === "load") {
     onLoad(event.respond);
-  } else if (message.type === 'save') {
+  } else if (message.type === "save") {
     onSave(message, event.respond);
   } else {
-    event.respond({ error: 'unknown message type: ' + message.type });
+    event.respond({ error: "unknown message type: " + message.type });
   }
 }
 
@@ -174,20 +178,21 @@ function onAppMessage(event) {
 
 // Only a Pebble app that is too old for bundled settings pages asks for one.
 function onShowConfiguration() {
-  var html = '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+  var html =
+    '<!DOCTYPE html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>ascii</title></head>' +
+    "<title>ascii</title></head>" +
     '<body style="font-family:sans-serif;background:#222;color:#f2f2f2;' +
     'padding:16px"><h1>ascii</h1><p>These settings need a newer version of ' +
-    'the Pebble app. Update it, then open them again.</p></body></html>';
-  Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    "the Pebble app. Update it, then open them again.</p></body></html>";
+  Pebble.openURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
 }
 
 function listen() {
-  Pebble.addEventListener('ready', sync);
-  Pebble.addEventListener('appmessage', onAppMessage);
-  Pebble.addEventListener('configmessage', onConfigMessage);
-  Pebble.addEventListener('showConfiguration', onShowConfiguration);
+  Pebble.addEventListener("ready", sync);
+  Pebble.addEventListener("appmessage", onAppMessage);
+  Pebble.addEventListener("configmessage", onConfigMessage);
+  Pebble.addEventListener("showConfiguration", onShowConfiguration);
 }
 
 module.exports = { listen: listen };

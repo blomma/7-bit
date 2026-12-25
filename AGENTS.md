@@ -66,9 +66,9 @@ The `--vnc` flag enables a VNC-based display backend that doesn't require X11.
 ## Project Structure
 
 ```
-src/c/           - C source files for the watchapp
+src/           - C source files for the watchapp
 src/pkjs/        - PebbleKitJS files: the weather, and the settings page (config.html) with its backend (settings.js)
-worker_src/c/    - Worker source files (optional, not present)
+worker_src/    - Worker source files (optional, not present)
 resources/       - Generated character data of the digits, the sky and the small text
 tools/           - Python scripts that generate resources/, and their fonts
 ```
@@ -81,8 +81,8 @@ By default, this project is initialized as a watchface. To make it an app, repla
 
 The watchface has a single window with a single layer, which covers the whole display. It has no text layers and no button handlers.
 
-1. **Entry point**: `src/c/ascii.c` - `main()` sets everything up and starts the event loop. `prv_window_load()` creates the layer and subscribes to the events.
-2. **Drawing**: `prv_time_layer_update()` in `src/c/ascii.c` draws everything, from back to front: the sky, the band, the backing of the digits, the shadows, the forecast and the digits. To redraw, call `layer_mark_dirty()`. Characters are written straight into the frame buffer.
+1. **Entry point**: `src/ascii.c` - `main()` sets everything up and starts the event loop. `prv_window_load()` creates the layer and subscribes to the events.
+2. **Drawing**: `prv_time_layer_update()` in `src/ascii.c` draws everything, from back to front: the sky, the band, the backing of the digits, the shadows, the forecast and the digits. To redraw, call `layer_mark_dirty()`. Characters are written straight into the frame buffer.
 3. **Events**: the minute tick, Timeline Quick View (unobstructed area), the backlight, which animates the sky, and messages from the phone.
 4. **Modules** in `src/c`:
    - `characters.c` reads the character data in `resources/` and draws glyphs
@@ -125,7 +125,7 @@ Key Entry Points:
 
 ## Development Best Practices
 
-- **Comments:** Write them for a reader who is new to C and Pebble and wants to change the code themselves. In new and changed code, say in short, plain sentences what happens and why, explain a C or Pebble idea once, where it first matters, and say a little more where the code draws to the screen. Don't repeat what a line plainly says, and update the comments when the code under them changes. `src/c/ascii.c` opens with the reading guide: which file does what, how the app runs, and the C to know. Keep it in step.
+- **Comments:** Write them for a reader who is new to C and Pebble and wants to change the code themselves. In new and changed code, say in short, plain sentences what happens and why, explain a C or Pebble idea once, where it first matters, and say a little more where the code draws to the screen. Don't repeat what a line plainly says, and update the comments when the code under them changes. `src/ascii.c` opens with the reading guide: which file does what, how the app runs, and the C to know. Keep it in step.
 - Whenever making changes, run `pebble screenshot --scale 6 --no-open screenshot.png` and view the screenshot to make sure it's what the user requested. If not, make more changes until it does what it's supposed to.
 
 ## Emulator Button Control

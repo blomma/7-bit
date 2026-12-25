@@ -6,7 +6,7 @@
 There is one file for each display, in the format that tools/make_digits.py
 describes, but without any digits. The slot in the header is the size of a cell,
 the room that one of the small characters takes. The sets come in the order of the
-SkySet enum in src/c/sky.c, which also decides where they go and in what color.
+SkySet enum in src/sky.c, which also decides where they go and in what color.
 """
 from make_digits import BDF, OUTLINED, ROOT, WHITE, Style, bounds, large_glyph, move
 
@@ -20,7 +20,7 @@ SCREENS = {
 }
 
 SMALL_SETS = ["@%&#$8", "/", "\\", "|", "-", "*+x.", ".'+*"]
-# the same characters, in the same order, as TEMPERATURE in src/c/sky.c
+# the same characters, in the same order, as TEMPERATURE in src/sky.c
 TEMPERATURE = "0123456789-°"
 
 

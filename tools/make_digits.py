@@ -12,7 +12,7 @@ of solid color, which the watch fills in itself. The band is as high as a slot.
 Behind the characters of a digit lies its backing, the black shape of the digit. It
 is a little larger than the digit, which gives the whole digit an outline.
 
-The format, read by src/c/characters.c. Offsets are 16 bits, little endian, from the
+The format, read by src/characters.c. Offsets are 16 bits, little endian, from the
 start of the file. Everything else is a byte.
 
     header    slot width, slot height, number of glyphs, number of sets
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "tools" / "fonts"
 OUT = ROOT / "resources" / "digits"
 
-# the values match the Ink enum in src/c/characters.h
+# the values match the Ink enum in src/characters.h
 # OUTLINED is white, with a black outline a pixel wide over what is beneath it
 WHITE, SHADOW, OUTLINED = range(3)
 
@@ -193,7 +193,7 @@ class Style:
 
 def pack_glyph(pixels):
     left, top, width, height = bounds(pixels)
-    assert width <= 30, "src/c/characters.c handles rows of 32 bits, outline included"
+    assert width <= 30, "src/characters.c handles rows of 32 bits, outline included"
     rows = bytearray((width + 7) // 8 * height)
     for x, y in pixels:
         x, y = x - left, y - top

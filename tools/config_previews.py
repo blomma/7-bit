@@ -9,7 +9,7 @@ Pebble app bundles only the page itself, so the data has to be in it, between th
 "previews: begin" and "previews: end" comments. It is that of emery on both
 watches, as the styles look alike on them.
 
-The order is that of the Style enum in src/c/ascii.c. This also checks that STYLES
+The order is that of the Style enum in src/ascii.c. This also checks that STYLES
 in src/pkjs/settings.js has the same order.
 """
 import base64

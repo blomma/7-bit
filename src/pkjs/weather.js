@@ -4,7 +4,7 @@
 // From start to end: subscribe() asks for the weather, toMessage() turns what
 // comes in into a message, and send() sends it, again and again.
 
-// The values match the Condition enum in src/c/weather.h.
+// The values match the Condition enum in src/weather.h.
 var CONDITIONS = {
   unknown: 0,
   sun: 1,
@@ -14,7 +14,7 @@ var CONDITIONS = {
   heavy_rain: 5,
   light_snow: 6,
   heavy_snow: 7,
-  rain_and_snow: 8
+  rain_and_snow: 8,
 };
 
 // The watch drops weather that is a few hours old. The plugin only tells when
@@ -28,21 +28,21 @@ var SECONDS_PER_DAY = 24 * 60 * 60;
 // sends the weather again.
 var FORECAST_DAYS = 3;
 
-// The values match DEGREES_UNKNOWN and RAIN_UNKNOWN in src/c/weather.h.
+// The values match DEGREES_UNKNOWN and RAIN_UNKNOWN in src/weather.h.
 var DEGREES_UNKNOWN = 0x7fff;
 var RAIN_UNKNOWN = 0xff;
 
 // What to ask the plugin for.
 var PROPERTIES = [
-  'temperature',
-  'feels_like',
-  'condition_code',
-  'sunrise',
-  'sunset',
-  'daily_high',
-  'daily_low',
-  'daily_condition_code',
-  'daily_precipitation'
+  "temperature",
+  "feels_like",
+  "condition_code",
+  "sunrise",
+  "sunset",
+  "daily_high",
+  "daily_low",
+  "daily_condition_code",
+  "daily_precipitation",
 ];
 
 var latest = null;
@@ -60,7 +60,7 @@ function send() {
   }
   schedule(RESEND_MS);
   Pebble.sendAppMessage(latest, null, function () {
-    console.log('Could not send the weather, trying again');
+    console.log("Could not send the weather, trying again");
     schedule(RETRY_MS);
   });
 }
@@ -73,14 +73,14 @@ function read(properties, name, shape, field) {
 
 // The value as a whole number, or "unknown" if there is no value.
 function round(value, unknown) {
-  return typeof value === 'number' ? Math.round(value) : unknown;
+  return typeof value === "number" ? Math.round(value) : unknown;
 }
 
 // The values of a series, one for each day from the one that starts at start.
 // A value that is missing is undefined or null.
 function readDays(properties, name, shape, start) {
   var series = properties[name] && properties[name].series;
-  if (!series || !series[shape] || typeof series.start !== 'number') {
+  if (!series || !series[shape] || typeof series.start !== "number") {
     return [];
   }
   // A day in which the clocks change is an hour shorter or longer.
@@ -94,7 +94,7 @@ function findToday(properties) {
   for (var i = 0; i < PROPERTIES.length; i++) {
     var property = properties[PROPERTIES[i]];
     var start = property && property.series && property.series.start;
-    if (typeof start === 'number' && start <= now) {
+    if (typeof start === "number" && start <= now) {
       var days = Math.floor((now - start) / SECONDS_PER_DAY);
       return start + days * SECONDS_PER_DAY;
     }
@@ -102,12 +102,12 @@ function findToday(properties) {
   return null;
 }
 
-// The bytes that src/c/weather.c describes, or none if there is no forecast.
+// The bytes that src/weather.c describes, or none if there is no forecast.
 function toForecast(properties, today) {
-  var highs = readDays(properties, 'daily_high', 'numericValue', today);
-  var lows = readDays(properties, 'daily_low', 'numericValue', today);
-  var codes = readDays(properties, 'daily_condition_code', 'longText', today);
-  var rain = readDays(properties, 'daily_precipitation', 'numericValue', today);
+  var highs = readDays(properties, "daily_high", "numericValue", today);
+  var lows = readDays(properties, "daily_low", "numericValue", today);
+  var codes = readDays(properties, "daily_condition_code", "longText", today);
+  var rain = readDays(properties, "daily_precipitation", "numericValue", today);
   var count = Math.min(FORECAST_DAYS, Math.max(highs.length, lows.length));
 
   var bytes = [];
@@ -126,20 +126,21 @@ function toForecast(properties, today) {
   return bytes;
 }
 
-// The message for the watch. weather_receive() in src/c/weather.c reads it.
+// The message for the watch. weather_receive() in src/weather.c reads it.
 function toMessage(properties) {
-  var code = read(properties, 'condition_code', 'longText', 'text') ||
-    read(properties, 'condition_code', 'shortText', 'text');
-  var degrees = read(properties, 'temperature', 'numericValue', 'value');
-  var feelsLike = read(properties, 'feels_like', 'numericValue', 'value');
-  var sunrise = read(properties, 'sunrise', 'timestamp', 'value');
-  var sunset = read(properties, 'sunset', 'timestamp', 'value');
+  var code =
+    read(properties, "condition_code", "longText", "text") ||
+    read(properties, "condition_code", "shortText", "text");
+  var degrees = read(properties, "temperature", "numericValue", "value");
+  var feelsLike = read(properties, "feels_like", "numericValue", "value");
+  var sunrise = read(properties, "sunrise", "timestamp", "value");
+  var sunset = read(properties, "sunset", "timestamp", "value");
   var message = {
     CONDITION: CONDITIONS[code] || CONDITIONS.unknown,
-    TEMPERATURE: String(round(degrees, '')),
-    FEELS_LIKE: String(round(feelsLike, '')),
+    TEMPERATURE: String(round(degrees, "")),
+    FEELS_LIKE: String(round(feelsLike, "")),
     SUNRISE: round(sunrise, 0),
-    SUNSET: round(sunset, 0)
+    SUNSET: round(sunset, 0),
   };
   var today = findToday(properties);
   var forecast = today === null ? [] : toForecast(properties, today);
@@ -152,13 +153,13 @@ function toMessage(properties) {
 
 function subscribe() {
   // An older Pebble app has no plugins.
-  if (typeof Pebble.subscribeToSource !== 'function') {
-    console.log('This Pebble app has no plugins, so there is no weather');
+  if (typeof Pebble.subscribeToSource !== "function") {
+    console.log("This Pebble app has no plugins, so there is no weather");
     return;
   }
   Pebble.subscribeToSource({
-    category: 'weather',
-    item: 'location',
+    category: "weather",
+    item: "location",
     properties: PROPERTIES,
     onData: function (update) {
       // The first is the one that the user has put first in the Pebble app.
@@ -169,9 +170,9 @@ function subscribe() {
     onError: function (error) {
       // The subscription goes on. Until it works again the watch keeps what it
       // has, for as long as that is recent enough.
-      console.log('No weather: ' + error.code + ' ' + error.message);
+      console.log("No weather: " + error.code + " " + error.message);
       latest = null;
-    }
+    },
   });
 }
 

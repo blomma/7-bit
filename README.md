@@ -12,7 +12,7 @@ Above the band is the sky, with the current temperature and what it feels like:
 
 When the backlight turns on, the sky moves for two seconds: rain and snow fall,
 the clouds drift and bob, the rays of the sun turn, the stars twinkle and a
-light passes over the moon. `ANIMATION_MS` in `src/c/sky.c` sets how long.
+light passes over the moon. `ANIMATION_MS` in `src/sky.c` sets how long.
 In an emulator, `pebble emu-button click back` turns the backlight on, but
 `pebble emu-tap` does not.
 
@@ -122,9 +122,9 @@ brew install clang-format
 `uv tool install clang-format==23.1.8` installs it on any system. Then run:
 
 ```sh
-clang-format src/c/sky.c | diff src/c/sky.c -  # show what it would change
-clang-format -i src/c/sky.c                    # reformat a file in place
-clang-format -i src/c/*.c src/c/*.h            # reformat the whole codebase
+clang-format src/sky.c | diff src/sky.c -  # show what it would change
+clang-format -i src/sky.c                    # reformat a file in place
+clang-format -i src/*.c src/*.h            # reformat the whole codebase
 ```
 
 Other versions lay out some of the code differently with the same
@@ -140,9 +140,9 @@ The files in `resources` are made for the size of their displays.
 ## Project layout
 
 ```
-src/c/           C source for the watchapp
+src/           C source for the watchapp
 src/pkjs/        PebbleKit JS (phone-side) source: the settings page and the weather
-worker_src/c/    Background worker source, if any
+worker_src/    Background worker source, if any
 resources/       The character data of the digits, the sky and the small text
 tools/           The scripts that write that data and its copy in the settings page, and
                  their fonts

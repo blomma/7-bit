@@ -5,7 +5,7 @@
 
 The file has the format that tools/make_digits.py describes, but without any
 digits. The slot in the header is the width of a space and the height of the text.
-The sets come in the order of the LabelSet enum in src/c/labels.c, and nothing is picked at
+The sets come in the order of the LabelSet enum in src/labels.c, and nothing is picked at
 random from them: each glyph has its own place.
 """
 from make_digits import ROOT, WHITE, Style, bounds
@@ -15,7 +15,7 @@ OUT = ROOT / "resources" / "labels.bin"
 TEXT_SIZE = 15
 SPACE = 4
 
-# the same characters, in the same order, as TEXT in src/c/labels.c
+# the same characters, in the same order, as TEXT in src/labels.c
 TEXT = "0123456789-%:°ADEFHILMNORSTUW"
 
 CLOUD = """
@@ -28,11 +28,11 @@ CLOUD = """
 .#############.
 """
 
-# the sizes that src/c/labels.h gives the icons
+# the sizes that src/labels.h gives the icons
 CONDITION_SIZE = (15, 13)
 SUN_SIZE = (11, 10)
 
-# in the order of the Condition enum in src/c/weather.h
+# in the order of the Condition enum in src/weather.h
 CONDITIONS = [
     # unknown
     """

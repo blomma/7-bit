@@ -9,7 +9,7 @@
 
 var STORAGE_KEY = "settings";
 
-// In the order of the Style enum in src/ascii.c. tools/config_previews.py
+// In the order of the Style enum in src/main.c. tools/config_previews.py
 // checks that, and writes the pictures of them into the page.
 var STYLES = [
   {
@@ -181,9 +181,9 @@ function onShowConfiguration() {
   var html =
     '<!DOCTYPE html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    "<title>ascii</title></head>" +
+    "<title>7-bit</title></head>" +
     '<body style="font-family:sans-serif;background:#222;color:#f2f2f2;' +
-    'padding:16px"><h1>ascii</h1><p>These settings need a newer version of ' +
+    'padding:16px"><h1>7-bit</h1><p>These settings need a newer version of ' +
     "the Pebble app. Update it, then open them again.</p></body></html>";
   Pebble.openURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
 }

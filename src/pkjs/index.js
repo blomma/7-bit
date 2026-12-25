@@ -1,5 +1,5 @@
 // The start of the code that runs on the phone, in the Pebble app. It talks to
-// the watch by sending messages, which src/ascii.c receives in
+// the watch by sending messages, which src/main.c receives in
 // prv_inbox_received(). The keys of those messages are in package.json.
 
 var settings = require("./settings");

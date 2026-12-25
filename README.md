@@ -1,4 +1,4 @@
-# ascii
+# 7-bit
 
 A Pebble watchface that shows the time in digits built from ASCII characters, on
 a solid red band. Each digit has a black outline around it. The band casts a

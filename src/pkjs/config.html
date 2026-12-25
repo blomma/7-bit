@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>ascii</title>
+    <title>7-bit</title>
     <!--
   The settings page, bundled in the pbw as its configPage. The Pebble app opens
   it and provides Pebble.sendMessage(), which reaches src/pkjs/settings.js:
@@ -122,7 +122,7 @@
   </head>
   <body>
     <div class="header">
-      <h1 class="title">ascii</h1>
+      <h1 class="title">7-bit</h1>
       <div class="status" role="status">
         <span class="dot" id="dot"></span><span id="status">Loading…</span>
       </div>
@@ -186,7 +186,7 @@
         $("notice").hidden = !text;
       }
 
-      // Draws digits the way src/ascii.c does. tools/make_digits.py describes the
+      // Draws digits the way src/main.c does. tools/make_digits.py describes the
       // format of the data.
       function drawPreview(canvas, base64) {
         const data = Uint8Array.from(atob(base64), (char) =>
@@ -369,7 +369,7 @@
           typeof Pebble.sendMessage !== "function"
         ) {
           showFailure(
-            "Open this page from the settings of ascii in the Pebble app."
+            "Open this page from the settings of 7-bit in the Pebble app."
           );
           return;
         }
@@ -388,7 +388,7 @@
           await phoneScriptReady();
         } catch {
           showFailure(
-            "The settings are only available while ascii is the watchface on your watch. Choose it there, then open them again."
+            "The settings are only available while 7-bit is the watchface on your watch. Choose it there, then open them again."
           );
           return;
         }

@@ -9,7 +9,7 @@ Pebble app bundles only the page itself, so the data has to be in it, between th
 "previews: begin" and "previews: end" comments. It is that of emery on both
 watches, as the styles look alike on them.
 
-The order is that of the Style enum in src/ascii.c. This also checks that STYLES
+The order is that of the Style enum in src/main.c. This also checks that STYLES
 in src/pkjs/settings.js has the same order.
 """
 import base64
@@ -20,11 +20,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "src" / "pkjs" / "config.html"
 SETTINGS = ROOT / "src" / "pkjs" / "settings.js"
-WATCH = ROOT / "src" / "c" / "ascii.c"
+WATCH = ROOT / "src" / "main.c"
 DIGITS = ROOT / "resources" / "digits"
 
-BEGIN = "// previews: begin (tools/config_previews.py)\n"
-END = "// previews: end\n"
+# How far the script in the page is indented, so that the page stays formatted.
+INDENT = " " * 6
+BEGIN = f"{INDENT}// previews: begin (tools/config_previews.py)\n"
+END = f"{INDENT}// previews: end\n"
 
 
 def style_names():
@@ -34,7 +36,7 @@ def style_names():
     assert [int(value) for _, value in values] == list(range(len(names)))
 
     table = re.search(r"var STYLES = \[(.*?)\n\];", SETTINGS.read_text(), re.S)
-    on_phone = [name.lower() for name in re.findall(r"name: '(\w+)'", table[1])]
+    on_phone = [name.lower() for name in re.findall(r'name: "(\w+)"', table[1])]
     if not names or on_phone != names:
         sys.exit(f"The styles differ: {names} in {WATCH.name}, "
                  f"{on_phone} in {SETTINGS.name}")
@@ -42,11 +44,11 @@ def style_names():
 
 
 def previews():
-    lines = ["const PREVIEWS = [\n"]
+    lines = [f"{INDENT}const PREVIEWS = [\n"]
     for name in style_names():
         data = (DIGITS / f"{name}~color~200w.bin").read_bytes()
-        lines.append(f'  "{base64.b64encode(data).decode()}", // {name}\n')
-    return "".join([*lines, "];\n"])
+        lines.append(f'{INDENT}  "{base64.b64encode(data).decode()}", // {name}\n')
+    return "".join([*lines, f"{INDENT}];\n"])
 
 
 def main():

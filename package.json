@@ -1,5 +1,5 @@
 {
-  "name": "ascii",
+  "name": "7-bit",
   "author": "Mikael Hultgren",
   "version": "1.0.0",
   "keywords": [
@@ -7,7 +7,7 @@
   ],
   "private": true,
   "pebble": {
-    "displayName": "ascii",
+    "displayName": "7-bit",
     "uuid": "d1efd17d-fd1e-482c-a9f2-2618cce9a41a",
     "sdkVersion": "3",
     "enableMultiJS": true,

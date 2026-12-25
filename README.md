@@ -10,6 +10,12 @@ Above the band is the sky, with the current temperature and what it feels like:
 - **By night** the moon in its current phase, behind the same clouds, rain or snow
 - **Without any weather** only the moon, by day too
 
+When the backlight turns on, the sky moves for two seconds: rain and snow fall,
+the clouds drift and bob, the rays of the sun turn, the stars twinkle and a
+light passes over the moon. `SKY_ANIMATION_MS` in `src/c/ascii.c` sets how long.
+In an emulator, `pebble emu-button click back` turns the backlight on, but
+`pebble emu-tap` does not.
+
 Below the band is the forecast for today and tomorrow: the chance of rain, the
 weather, the high and the low. Under it are the times of sunrise and sunset
 today. Timeline Quick View takes its place while it is shown.

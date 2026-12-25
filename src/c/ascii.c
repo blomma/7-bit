@@ -18,6 +18,9 @@
 #define SHADOW_ABOVE_DIVISOR 24
 #define SHADOW_BELOW_DIVISOR 8
 
+// How long the sky moves when the backlight turns on.
+#define SKY_ANIMATION_MS 2000
+
 #define PERSIST_KEY_STYLE 1
 
 // The values match the options in src/pkjs/config.js.
@@ -44,6 +47,11 @@ static int      s_digits[TIME_DIGITS];
 // Decides which characters are picked. It changes with the minute, so drawing
 // the same minute again gives the same picture.
 static uint32_t s_seed;
+// Set while the sky moves.
+static Animation *s_sky_animation;
+// Where the sky was before it started to move, and where it is now.
+static int32_t s_sky_start;
+static int32_t s_sky_motion;
 
 static void prv_unload_style(void) {
     free(s_data);
@@ -137,6 +145,7 @@ static void prv_draw_sky(GContext *ctx, GRect area) {
            .is_night    = weather_is_night(now),
            .moon_angle  = weather_moon_angle(now),
            .seed        = s_seed,
+           .motion      = s_sky_motion,
     };
     sky_draw(frame, area, &sky);
     graphics_release_frame_buffer(ctx, frame);
@@ -228,6 +237,53 @@ static void prv_unobstructed_change(AnimationProgress progress,
     layer_mark_dirty(s_time_layer);
 }
 
+static void prv_move_sky(int32_t distance) {
+    s_sky_motion = (s_sky_start + distance) % SKY_MOTION_PERIOD;
+    layer_mark_dirty(s_time_layer);
+}
+
+static void prv_sky_animation_update(Animation              *animation,
+                                     const AnimationProgress progress) {
+    prv_move_sky((int64_t)SKY_MOTION_RUN * progress / ANIMATION_NORMALIZED_MAX);
+}
+
+// Also puts the sky in its place when the animation did not get to its end.
+static void prv_sky_animation_stopped(Animation *animation, bool finished,
+                                      void *context) {
+    prv_move_sky(SKY_MOTION_RUN);
+    s_sky_animation = NULL;
+}
+
+static void prv_animate_sky(void) {
+    if (s_sky_animation) {
+        return;
+    }
+    static const AnimationImplementation IMPLEMENTATION = {
+        .update = prv_sky_animation_update,
+    };
+    s_sky_animation = animation_create();
+    if (!s_sky_animation) {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Could not create the animation");
+        return;
+    }
+    s_sky_start = s_sky_motion;
+    animation_set_implementation(s_sky_animation, &IMPLEMENTATION);
+    animation_set_duration(s_sky_animation, SKY_ANIMATION_MS);
+    animation_set_curve(s_sky_animation, AnimationCurveEaseInOut);
+    animation_set_handlers(s_sky_animation,
+                           (AnimationHandlers){
+                               .stopped = prv_sky_animation_stopped,
+                           },
+                           NULL);
+    animation_schedule(s_sky_animation);
+}
+
+static void prv_backlight_handler(bool on) {
+    if (on) {
+        prv_animate_sky();
+    }
+}
+
 static void prv_receive_style(const Tuple *tuple) {
     // Clay sends the value of a radio button as text.
     const int style = tuple->type == TUPLE_CSTRING ? atoi(tuple->value->cstring)
@@ -288,9 +344,14 @@ static void prv_window_load(Window *window) {
             .change = prv_unobstructed_change,
         },
         NULL);
+    backlight_service_subscribe(prv_backlight_handler);
 }
 
 static void prv_window_unload(Window *window) {
+    backlight_service_unsubscribe();
+    if (s_sky_animation) {
+        animation_unschedule(s_sky_animation);
+    }
     unobstructed_area_service_unsubscribe();
     tick_timer_service_unsubscribe();
     layer_destroy(s_time_layer);

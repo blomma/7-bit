@@ -48,6 +48,21 @@ typedef struct {
 typedef Colors (*ColorsAt)(const Shape *shape, int x, int y,
                            const void *context);
 
+// The light that passes over the moon, from the top left to the bottom right.
+typedef struct {
+    int32_t angle;
+    // Where the middle of the light is, as x + y from the middle of the moon.
+    int glint;
+    // Decides how each character catches the light.
+    uint32_t seed;
+} MoonLight;
+
+// Draws a character that is spread over the area, at the place that it has
+// moved to from its cell. The random number is another one for each of them.
+typedef void (*DrawScattered)(GBitmap *frame, GRect area, GPoint cell,
+                              const uint8_t *glyph, uint32_t random,
+                              int32_t motion);
+
 // A cloud, around its middle. In units.
 static const Shape CLOUD = {
     .count   = 4,
@@ -154,20 +169,67 @@ static Colors prv_sun_colors(const Shape *shape, int x, int y,
     return (Colors){.ink = GColorSunsetOrange, .paper = GColorWhite};
 }
 
+// How far ahead of the light a character of the moon can catch it, or behind.
+static int prv_glint_spread(int radius) {
+    return radius / 3;
+}
+
+// The longest that a character catches the light, before and after its moment.
+static int prv_glint_reach(int radius) {
+    return 2 + radius * 2 / 5;
+}
+
+// Whether the light is on the character at a point of the moon. The front of
+// the light is curved, as on a ball. The characters do not all catch it at the
+// same moment or for as long, and some not at all, so that it glitters.
+static bool prv_is_glint(const Shape *shape, int x, int y,
+                         const MoonLight *light) {
+    const GRect   bounds = prv_shape_bounds(shape);
+    const GSize   cell   = characters_slot_size(s_data);
+    const Circle *moon   = &shape->circles[0];
+    const int     column = (x - bounds.origin.x) / cell.w;
+    const int     row    = (y - bounds.origin.y) / cell.h;
+
+    // From the middle of the moon to the middle of the character.
+    const int dx     = bounds.origin.x + column * cell.w + cell.w / 2 - moon->x;
+    const int dy     = bounds.origin.y + row * cell.h + cell.h / 2 - moon->y;
+    const int across = dx - dy;
+    const int along  = dx + dy + across * across / (3 * moon->radius + 1);
+
+    uint32_t random = light->seed + (row * 64 + column) * 2654435761u;
+    random |= 1;
+    characters_random(&random);
+    if (characters_random(&random) % 5 == 0) {
+        return false;
+    }
+    const int spread = prv_glint_spread(moon->radius);
+    const int late =
+        (int)(characters_random(&random) % (2 * spread + 1)) - spread;
+    const int longest = prv_glint_reach(moon->radius);
+    const int reach = longest - characters_random(&random) % (longest * 2 / 3);
+    return abs(along + late - light->glint) < reach;
+}
+
 // The part of the moon that the sun shines on is white. It grows from the right
 // until the moon is full, and then shrinks towards the left.
 static Colors prv_moon_colors(const Shape *shape, int x, int y,
                               const void *context) {
-    const int32_t angle      = *(const int32_t *)context;
-    const Circle *moon       = &shape->circles[0];
-    const int     dx         = x - moon->x;
-    const int     dy         = y - moon->y;
-    const int     half_width = prv_square_root(
-        prv_max(0, moon->radius * moon->radius - dy * dy));
-    const int  edge   = half_width * cos_lookup(angle) / TRIG_MAX_RATIO;
-    const bool is_lit = angle < TRIG_MAX_ANGLE / 2 ? dx > edge : dx < -edge;
-    return is_lit ? (Colors){.ink = GColorLightGray, .paper = GColorWhite}
-                  : (Colors){.ink = GColorDarkGray, .paper = GColorBlack};
+    const MoonLight *light = context;
+    const int32_t    angle = light->angle;
+    const Circle    *moon  = &shape->circles[0];
+    const int        dx    = x - moon->x;
+    const int        dy    = y - moon->y;
+    const int        half_width =
+        prv_square_root(prv_max(0, moon->radius * moon->radius - dy * dy));
+    const int  edge     = half_width * cos_lookup(angle) / TRIG_MAX_RATIO;
+    const bool is_lit   = angle < TRIG_MAX_ANGLE / 2 ? dx > edge : dx < -edge;
+    const bool is_glint = prv_is_glint(shape, x, y, light);
+    if (is_lit) {
+        return (Colors){.ink   = is_glint ? GColorWhite : GColorLightGray,
+                        .paper = GColorWhite};
+    }
+    return (Colors){.ink   = is_glint ? GColorLightGray : GColorDarkGray,
+                    .paper = GColorBlack};
 }
 
 // The underside of a cloud is in the shade.
@@ -179,8 +241,10 @@ static Colors prv_cloud_colors(const Shape *shape, int x, int y,
                : (Colors){.ink = GColorDarkGray, .paper = GColorLightGray};
 }
 
+// In a run every ray turns to where the next one was.
 static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
-                         uint32_t *random) {
+                         int32_t motion, uint32_t *random) {
+    // Clockwise from the top.
     static const SkySet RAYS[] = {SET_BAR, SET_SLASH, SET_DASH, SET_BACKSLASH};
     const int           ray_count = 8;
     const GSize         cell      = characters_slot_size(s_data);
@@ -192,13 +256,14 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
     };
     prv_draw_shape(frame, &sun, prv_sun_colors, NULL, random);
 
-    // Clockwise from the top.
     const int distance = radius + OUTLINE + cell.h * 3 / 4;
     for (int i = 0; i < ray_count; i++) {
-        const int32_t  angle = TRIG_MAX_ANGLE * i / ray_count;
-        const uint8_t *glyph =
-            characters_pick(s_data, prv_set(RAYS[i % ARRAY_LENGTH(RAYS)]),
-                            random);
+        const int32_t angle = (TRIG_MAX_ANGLE * i + motion) / ray_count;
+        // The character that comes closest to the direction of the ray.
+        const int direction =
+            (angle * ray_count + TRIG_MAX_ANGLE / 2) / TRIG_MAX_ANGLE;
+        const uint8_t *glyph = characters_pick(
+            s_data, prv_set(RAYS[direction % ARRAY_LENGTH(RAYS)]), random);
         const GPoint middle =
             GPoint(center.x + distance * sin_lookup(angle) / TRIG_MAX_RATIO,
                    center.y - distance * cos_lookup(angle) / TRIG_MAX_RATIO);
@@ -210,13 +275,22 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
 }
 
 static void prv_draw_moon(GBitmap *frame, GPoint center, int radius,
-                          int32_t angle, uint32_t *random) {
+                          int32_t angle, int32_t motion, uint32_t *random) {
     const Shape moon = {
         .count   = 1,
         .circles = {{center.x, center.y, radius}},
         .bottom  = center.y + radius,
     };
-    prv_draw_shape(frame, &moon, prv_moon_colors, &angle, random);
+    // The light starts and ends where it reaches none of the characters.
+    const GSize     cell  = characters_slot_size(s_data);
+    const int       end   = radius * 3 / 2 + prv_glint_spread(radius) +
+                            prv_glint_reach(radius) + (cell.w + cell.h) / 2;
+    const MoonLight light = {
+        .angle = angle,
+        .glint = -end + 2 * end * (motion % SKY_MOTION_RUN) / SKY_MOTION_RUN,
+        .seed  = *random,
+    };
+    prv_draw_shape(frame, &moon, prv_moon_colors, &light, random);
 }
 
 // The size is the height of the area that the cloud is made for.
@@ -234,19 +308,91 @@ static void prv_draw_cloud(GBitmap *frame, GPoint center, int size,
     prv_draw_shape(frame, &cloud, prv_cloud_colors, &shade, random);
 }
 
+// Moves a value on by an offset. Past the end it comes back in at the start.
+static int prv_wrap(int value, int offset, int start, int length) {
+    const int moved = (value - start + offset) % length;
+    return start + (moved < 0 ? moved + length : moved);
+}
+
+// How far down something is that falls through the area, and comes back in at
+// the top, a number of times. It has a cell of room to go out of view.
+static int prv_fall(GRect area, int y, int32_t angle) {
+    const int cell   = characters_slot_size(s_data).h;
+    const int rows   = (area.size.h + cell - 1) / cell + 1;
+    const int length = rows * cell;
+    const int offset = length * (angle % TRIG_MAX_ANGLE) / TRIG_MAX_ANGLE;
+    return prv_wrap(y, offset, area.origin.y - cell, length);
+}
+
+// Some of the drops waver a little to the side as they fall, each in its own
+// way, and are back in their path at the end of a run.
+static int prv_drop_waver(uint32_t random, int32_t motion) {
+    if (random % 3 != 0) {
+        return 0;
+    }
+    const int     reach = 1 + (random >> 4) % 2;
+    const int32_t phase = (random >> 8 & 0xff) * TRIG_MAX_ANGLE / 256;
+    return reach * (sin_lookup(motion + phase) - sin_lookup(phase)) /
+           TRIG_MAX_RATIO;
+}
+
+// Rain falls through the area once in a run, in the direction of its slashes.
+static void prv_draw_drop(GBitmap *frame, GRect area, GPoint cell,
+                          const uint8_t *glyph, uint32_t random,
+                          int32_t motion) {
+    const GSize size    = characters_slot_size(s_data);
+    const int   columns = (area.size.w + size.w - 1) / size.w + 1;
+    const int   y       = prv_fall(area, cell.y, motion);
+    const int   offset =
+        (cell.y - y) * size.w / size.h + prv_drop_waver(random, motion);
+    const int x =
+        prv_wrap(cell.x, offset, area.origin.x - size.w, columns * size.w);
+    characters_draw_glyph(frame, glyph, GPoint(x, y), GColorMelon);
+}
+
+// Snow falls through half of the area in a run. Half of the flakes sway to the
+// left first, the others to the right.
+static void prv_draw_flake(GBitmap *frame, GRect area, GPoint cell,
+                           const uint8_t *glyph, uint32_t random,
+                           int32_t motion) {
+    const int reach = characters_slot_size(s_data).w * 2 / 3;
+    const int sway  = reach * sin_lookup(motion) / TRIG_MAX_RATIO;
+    characters_draw_glyph(frame, glyph,
+                          GPoint(cell.x + (random & 1 ? sway : -sway),
+                                 prv_fall(area, cell.y, motion / 2)),
+                          GColorWhite);
+}
+
+// Every star goes out for a moment in a run, each at a time of its own.
+static void prv_draw_star(GBitmap *frame, GRect area, GPoint cell,
+                          const uint8_t *glyph, uint32_t random,
+                          int32_t motion) {
+    const int steps = 16;
+    const int dim   = 5;
+    const int start = 1 + random % (steps - dim);
+    const int step  = motion % SKY_MOTION_RUN * steps / SKY_MOTION_RUN;
+    const int since = step - start;
+    if (since < 0 || since >= dim) {
+        characters_draw_glyph(frame, glyph, cell, GColorMelon);
+    } else if (since == 0 || since == dim - 1) {
+        characters_draw_glyph(frame, glyph, cell, GColorSunsetOrange);
+    }
+}
+
 // Spreads characters over the area. Of every 256 cells, about share get one.
 static void prv_scatter(GBitmap *frame, GRect area, SkySet set, int share,
-                        GColor color, uint32_t *random) {
+                        DrawScattered draw, int32_t motion, uint32_t *random) {
     const GSize cell   = characters_slot_size(s_data);
     const int   right  = area.origin.x + area.size.w;
     const int   bottom = area.origin.y + area.size.h;
     for (int y = area.origin.y; y < bottom; y += cell.h) {
         for (int x = area.origin.x; x < right; x += cell.w) {
-            const int chance = characters_random(random) >> 24;
+            const uint32_t number = characters_random(random);
+            const int      chance = number >> 24;
             if (chance < share) {
-                characters_draw_glyph(
-                    frame, characters_pick(s_data, prv_set(set), random),
-                    GPoint(x, y), color);
+                draw(frame, area, GPoint(x, y),
+                     characters_pick(s_data, prv_set(set), random), number,
+                     motion);
             }
         }
     }
@@ -320,11 +466,12 @@ void sky_draw(GBitmap *frame, GRect area, const Sky *sky) {
         return;
     }
 
-    uint32_t  random    = sky->seed;
-    const int size      = area.size.h;
-    const int middle    = area.origin.x + area.size.w / 2;
-    const int moon_size = 23 * size / UNITS;
-    const int sun_size  = 16 * size / UNITS;
+    uint32_t      random    = sky->seed;
+    const int32_t motion    = sky->motion;
+    const int     size      = area.size.h;
+    const int     middle    = area.origin.x + area.size.w / 2;
+    const int     moon_size = 23 * size / UNITS;
+    const int     sun_size  = 16 * size / UNITS;
 
     const bool has_temperature = sky->temperature[0] != '\0';
     // The sun or the moon, with the temperature to the right of it.
@@ -337,24 +484,31 @@ void sky_draw(GBitmap *frame, GRect area, const Sky *sky) {
         case CONDITION_SUN:
         case CONDITION_PARTLY_CLOUDY:
             if (sky->is_night) {
-                prv_scatter(frame, area, SET_STARS, 24, GColorMelon, &random);
+                prv_scatter(frame, area, SET_STARS, 24, prv_draw_star, motion,
+                            &random);
             }
             break;
         case CONDITION_LIGHT_RAIN:
-            prv_scatter(frame, area, SET_SLASH, 48, GColorMelon, &random);
+            prv_scatter(frame, area, SET_SLASH, 48, prv_draw_drop, motion,
+                        &random);
             break;
         case CONDITION_HEAVY_RAIN:
-            prv_scatter(frame, area, SET_SLASH, 144, GColorMelon, &random);
+            prv_scatter(frame, area, SET_SLASH, 144, prv_draw_drop, motion,
+                        &random);
             break;
         case CONDITION_LIGHT_SNOW:
-            prv_scatter(frame, area, SET_SNOW, 40, GColorWhite, &random);
+            prv_scatter(frame, area, SET_SNOW, 40, prv_draw_flake, motion,
+                        &random);
             break;
         case CONDITION_HEAVY_SNOW:
-            prv_scatter(frame, area, SET_SNOW, 120, GColorWhite, &random);
+            prv_scatter(frame, area, SET_SNOW, 120, prv_draw_flake, motion,
+                        &random);
             break;
         case CONDITION_RAIN_AND_SNOW:
-            prv_scatter(frame, area, SET_SLASH, 48, GColorMelon, &random);
-            prv_scatter(frame, area, SET_SNOW, 40, GColorWhite, &random);
+            prv_scatter(frame, area, SET_SLASH, 48, prv_draw_drop, motion,
+                        &random);
+            prv_scatter(frame, area, SET_SNOW, 40, prv_draw_flake, motion,
+                        &random);
             break;
         default:
             break;
@@ -364,27 +518,32 @@ void sky_draw(GBitmap *frame, GRect area, const Sky *sky) {
     // The sun would claim that the sky is clear.
     const bool is_overcast = sky->condition >= CONDITION_CLOUDY;
     if (sky->is_night || sky->condition == CONDITION_UNKNOWN) {
-        prv_draw_moon(frame, body, moon_size, sky->moon_angle, &random);
+        prv_draw_moon(frame, body, moon_size, sky->moon_angle, motion, &random);
     } else if (!is_overcast) {
-        prv_draw_sun(frame, body, sun_size, &random);
+        prv_draw_sun(frame, body, sun_size, motion, &random);
     }
 
     // At night the cloud lies over the darker side of the moon, and leaves most
     // of the lit side in view.
     const bool is_waxing = sky->moon_angle < TRIG_MAX_ANGLE / 2;
     const int  side      = sky->is_night && !is_waxing ? 1 : -1;
+    // Clouds bob up and then down, while they drift to the right and back.
+    const int bob = -2 * size * sin_lookup(motion) / TRIG_MAX_RATIO / UNITS;
+    const int drift =
+        size * (TRIG_MAX_RATIO - cos_lookup(motion)) / TRIG_MAX_RATIO / UNITS;
     if (is_overcast && !sky->is_night) {
-        prv_draw_cloud(frame, GPoint(body.x - 5 * size / UNITS, body.y),
+        prv_draw_cloud(frame,
+                       GPoint(body.x - 5 * size / UNITS + drift, body.y + bob),
                        size * 6 / 5, &random);
     } else if (is_overcast) {
         prv_draw_cloud(frame,
-                       GPoint(body.x + side * 14 * size / UNITS,
-                              area.origin.y + 44 * size / UNITS),
+                       GPoint(body.x + side * 14 * size / UNITS + drift,
+                              area.origin.y + 44 * size / UNITS + bob),
                        size * 15 / 16, &random);
     } else if (sky->condition == CONDITION_PARTLY_CLOUDY) {
         prv_draw_cloud(frame,
-                       GPoint(body.x + side * 12 * size / UNITS,
-                              area.origin.y + 47 * size / UNITS),
+                       GPoint(body.x + side * 12 * size / UNITS + drift,
+                              area.origin.y + 47 * size / UNITS + bob),
                        size * 3 / 4, &random);
     }
 

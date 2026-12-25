@@ -23,7 +23,7 @@
 
 #define PERSIST_KEY_STYLE 1
 
-// The values match the options in src/pkjs/config.js.
+// The values match the order of STYLES in src/pkjs/settings.js.
 typedef enum {
     STYLE_MOSAIC   = 0,
     STYLE_EXTRUDED = 1,
@@ -285,9 +285,7 @@ static void prv_backlight_handler(bool on) {
 }
 
 static void prv_receive_style(const Tuple *tuple) {
-    // Clay sends the value of a radio button as text.
-    const int style = tuple->type == TUPLE_CSTRING ? atoi(tuple->value->cstring)
-                                                   : (int)tuple->value->int32;
+    const int style = (int)tuple->value->int32;
     if (style < 0 || style >= STYLE_COUNT) {
         APP_LOG(APP_LOG_LEVEL_ERROR, "Unknown style %d", style);
         return;
@@ -302,10 +300,26 @@ static void prv_receive_style(const Tuple *tuple) {
     }
 }
 
+// Answers the phone, which asks for the settings to show them.
+static void prv_send_settings(void) {
+    DictionaryIterator *iterator;
+    AppMessageResult    result = app_message_outbox_begin(&iterator);
+    if (result == APP_MSG_OK) {
+        dict_write_int32(iterator, MESSAGE_KEY_STYLE, s_style);
+        result = app_message_outbox_send();
+    }
+    if (result != APP_MSG_OK) {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Could not send the settings: %d", result);
+    }
+}
+
 static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
     const Tuple *style = dict_find(iterator, MESSAGE_KEY_STYLE);
     if (style) {
         prv_receive_style(style);
+    }
+    if (dict_find(iterator, MESSAGE_KEY_SYNC_REQUEST)) {
+        prv_send_settings();
     }
     if (weather_receive(iterator)) {
         layer_mark_dirty(s_time_layer);

@@ -67,7 +67,7 @@ The `--vnc` flag enables a VNC-based display backend that doesn't require X11.
 
 ```
 src/c/           - C source files for the watchapp
-src/pkjs/        - PebbleKitJS files (currently empty)
+src/pkjs/        - PebbleKitJS files: the weather, and the settings page (config.html) with its backend (settings.js)
 worker_src/c/    - Worker source files (optional, not present)
 resources/       - Images, fonts, and other resources (not present)
 ```

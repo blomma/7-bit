@@ -1,8 +1,5 @@
-var Clay = require('@rebble/clay');
-var clayConfig = require('./config');
+var settings = require('./settings');
 var weather = require('./weather');
 
-// Clay opens the settings page and sends the saved values to the watch.
-new Clay(clayConfig);
-
+settings.listen();
 Pebble.addEventListener('ready', weather.subscribe);

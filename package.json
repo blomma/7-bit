@@ -1,14 +1,11 @@
 {
   "name": "ascii",
-  "author": "MakeAwesomeHappen",
+  "author": "Mikael Hultgren",
   "version": "1.0.0",
   "keywords": [
     "pebble-app"
   ],
   "private": true,
-  "dependencies": {
-    "@rebble/clay": "^1.1.0"
-  },
   "pebble": {
     "displayName": "ascii",
     "uuid": "d1efd17d-fd1e-482c-a9f2-2618cce9a41a",
@@ -29,7 +26,8 @@
       "SUNSET",
       "FEELS_LIKE",
       "FORECAST_START",
-      "FORECAST"
+      "FORECAST",
+      "SYNC_REQUEST"
     ],
     "usesPermissions": [
       {
@@ -74,6 +72,7 @@
     },
     "capabilities": [
       "configurable"
-    ]
+    ],
+    "configPage": "src/pkjs/config.html"
   }
 }

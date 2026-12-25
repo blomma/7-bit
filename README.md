@@ -43,8 +43,24 @@ Open the watchface's settings in the Pebble phone app to choose the digit style:
 - **Stacked**: square digits of dense symbols that overlap, each with a thin
   outline
 
-In an emulator, `pebble emu-app-config` opens the same page. The hours follow the
-watch's 12h/24h setting.
+The hours follow the watch's 12h/24h setting.
+
+The page is `src/pkjs/config.html`, which the build bundles as the `configPage` in
+`package.json`. While it is open it talks to `src/pkjs/settings.js`, which asks the
+watch for its settings and sends it each change as soon as it is made. If the watch is out of
+reach, a change is kept on the phone until the watch has it. A Pebble app that is too
+old for bundled pages shows a request to update it instead.
+
+In an emulator, `pebble emu-app-config` opens the same page. The watchface has to be
+running there.
+
+The page shows a picture of each style, drawn from the data in `resources/digits`. It
+holds a copy of that data. After a change to the digits or the styles, run this, or
+add `--check` to only see whether the copy is up to date:
+
+```sh
+python3 tools/config_previews.py
+```
 
 ## Artwork
 
@@ -60,6 +76,7 @@ with Pillow. `tools/make_labels.py` writes the small text and icons in
 
 ```sh
 python3 tools/make_digits.py
+python3 tools/config_previews.py
 python3 tools/make_sky.py
 python3 tools/make_labels.py
 ```
@@ -105,7 +122,8 @@ src/c/           C source for the watchapp
 src/pkjs/        PebbleKit JS (phone-side) source: the settings page and the weather
 worker_src/c/    Background worker source, if any
 resources/       The character data of the digits, the sky and the small text
-tools/           The scripts that write that data, and their fonts
+tools/           The scripts that write that data and its copy in the settings page, and
+                 their fonts
 package.json     Project metadata (UUID, platforms, resources, message keys)
 wscript          Build rules — usually no need to edit
 ```

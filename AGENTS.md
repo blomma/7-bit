@@ -125,6 +125,7 @@ Key Entry Points:
 
 ## Development Best Practices
 
+- **Comments:** Write them for a reader who is new to C and Pebble and wants to change the code themselves. In new and changed code, say in short, plain sentences what happens and why, explain a C or Pebble idea once, where it first matters, and say a little more where the code draws to the screen. Don't repeat what a line plainly says, and update the comments when the code under them changes. `src/c/ascii.c` opens with the reading guide: which file does what, how the app runs, and the C to know. Keep it in step.
 - Whenever making changes, run `pebble screenshot --scale 6 --no-open screenshot.png` and view the screenshot to make sure it's what the user requested. If not, make more changes until it does what it's supposed to.
 
 ## Emulator Button Control

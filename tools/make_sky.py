@@ -8,9 +8,7 @@ describes, but without any digits. The slot in the header is the size of a cell,
 the room that one of the small characters takes. The sets come in the order of the
 SkySet enum in src/c/sky.c, which also decides where they go and in what color.
 """
-from PIL import Image, ImageDraw, ImageFont
-
-from make_digits import BDF, FONTS, OUTLINED, ROOT, WHITE, Style, bounds, move
+from make_digits import BDF, OUTLINED, ROOT, WHITE, Style, bounds, large_glyph, move
 
 OUT = ROOT / "resources" / "sky"
 
@@ -22,32 +20,23 @@ SCREENS = {
 }
 
 SMALL_SETS = ["@%&#$8", "/", "\\", "|", "-", "*+x.", ".'+*"]
+# the same characters, in the same order, as TEMPERATURE in src/c/sky.c
 TEMPERATURE = "0123456789-°"
 
 
 def text_glyphs(chars, size, threshold=120):
     """The characters flush left, but at the height they have in a line of text."""
-    font = ImageFont.truetype(str(FONTS / "JetBrainsMono-ExtraBold.ttf"), size)
-    glyphs = []
-    for char in chars:
-        image = Image.new("L", (size * 2, size * 2))
-        ImageDraw.Draw(image).text((size // 2, 0), char, font=font, fill=255)
-        pixels = image.load()
-        glyphs.append({
-            (x, y) for x in range(image.width) for y in range(image.height)
-            if pixels[x, y] > threshold
-        })
+    glyphs = [large_glyph(char, size, threshold) for char in chars]
     top = min(bounds(glyph)[1] for glyph in glyphs)
     return [move(glyph, -bounds(glyph)[0], -top) for glyph in glyphs]
 
 
 def make_sky(screen):
-    style = Style({"slot": BDF[screen["font"]][:2]})
+    style = Style(BDF[screen["font"]][:2])
     sets = [style.cell(screen["font"], chars, WHITE) for chars in SMALL_SETS]
-    sets += [
-        style.add_set(OUTLINED, [glyph])
-        for glyph in text_glyphs(TEMPERATURE, screen["temperature"])
-    ]
+    sets.append(
+        style.add_set(OUTLINED, text_glyphs(TEMPERATURE, screen["temperature"]))
+    )
     assert sets == list(range(len(sets))), "two sets are the same"
     return style.pack()
 

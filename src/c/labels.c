@@ -16,9 +16,7 @@ static const char TEXT[] =
 static uint8_t *s_data;
 
 static const uint8_t *prv_glyph(LabelSet set, int index) {
-    const int glyph_count = s_data[2];
-    return characters_entry(
-        s_data, characters_entry(s_data, glyph_count + set)[2 + index]);
+    return characters_glyph(s_data, characters_set(s_data, set), index);
 }
 
 // The glyph of a character, or NULL if it has none, as a space.
@@ -76,22 +74,22 @@ void labels_draw_text(GBitmap *frame, const char *text, GPoint origin,
     }
 }
 
-void labels_draw_condition(GBitmap *frame, Condition condition, GPoint origin,
-                           GColor color) {
+static void prv_draw_icon(GBitmap *frame, LabelSet set, int index,
+                          GPoint origin) {
     if (s_data) {
-        characters_draw_glyph(frame, prv_glyph(SET_CONDITIONS, condition),
-                              origin, color);
+        characters_draw_glyph(frame, prv_glyph(set, index), origin,
+                              GColorWhite);
     }
 }
 
-void labels_draw_sunrise(GBitmap *frame, GPoint origin, GColor color) {
-    if (s_data) {
-        characters_draw_glyph(frame, prv_glyph(SET_SUN, 0), origin, color);
-    }
+void labels_draw_condition(GBitmap *frame, Condition condition, GPoint origin) {
+    prv_draw_icon(frame, SET_CONDITIONS, condition, origin);
 }
 
-void labels_draw_sunset(GBitmap *frame, GPoint origin, GColor color) {
-    if (s_data) {
-        characters_draw_glyph(frame, prv_glyph(SET_SUN, 1), origin, color);
-    }
+void labels_draw_sunrise(GBitmap *frame, GPoint origin) {
+    prv_draw_icon(frame, SET_SUN, 0, origin);
+}
+
+void labels_draw_sunset(GBitmap *frame, GPoint origin) {
+    prv_draw_icon(frame, SET_SUN, 1, origin);
 }

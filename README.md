@@ -12,7 +12,7 @@ Above the band is the sky, with the current temperature and what it feels like:
 
 When the backlight turns on, the sky moves for two seconds: rain and snow fall,
 the clouds drift and bob, the rays of the sun turn, the stars twinkle and a
-light passes over the moon. `SKY_ANIMATION_MS` in `src/c/ascii.c` sets how long.
+light passes over the moon. `ANIMATION_MS` in `src/c/sky.c` sets how long.
 In an emulator, `pebble emu-button click back` turns the backlight on, but
 `pebble emu-tap` does not.
 

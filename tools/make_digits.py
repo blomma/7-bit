@@ -12,7 +12,7 @@ of solid color, which the watch fills in itself. The band is as high as a slot.
 Behind the characters of a digit lies its backing, the black shape of the digit. It
 is a little larger than the digit, which gives the whole digit an outline.
 
-The format, read by src/c/ascii.c. Offsets are 16 bits, little endian, from the
+The format, read by src/c/characters.c. Offsets are 16 bits, little endian, from the
 start of the file. Everything else is a byte.
 
     header    slot width, slot height, number of glyphs, number of sets
@@ -26,6 +26,7 @@ start of the file. Everything else is a byte.
 """
 import random
 import struct
+from functools import cache
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -35,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "tools" / "fonts"
 OUT = ROOT / "resources" / "digits"
 
-# the values match the Ink enum in src/c/ascii.c
+# the values match the Ink enum in src/c/characters.h
 # OUTLINED is white, with a black outline a pixel wide over what is beneath it
 WHITE, SHADOW, OUTLINED = range(3)
 
@@ -93,15 +94,15 @@ def load_bdf(name):
 BDF = {name: load_bdf(name) for name in ("4x6", "5x8", "6x10")}
 
 
-def large_glyph(char, size):
+def large_glyph(char, size, threshold=120):
+    """The pixels of a character, at the height it has in a line of text."""
     font = ImageFont.truetype(str(FONTS / "JetBrainsMono-ExtraBold.ttf"), size)
     image = Image.new("L", (size * 2, size * 2))
-    ImageDraw.Draw(image).text((size // 2, size // 4), char, font=font, fill=255)
-    image = image.crop(image.getbbox())
+    ImageDraw.Draw(image).text((size // 2, 0), char, font=font, fill=255)
     pixels = image.load()
     return {
         (x, y) for x in range(image.width) for y in range(image.height)
-        if pixels[x, y] > 120
+        if pixels[x, y] > threshold
     }
 
 
@@ -116,10 +117,10 @@ def bounds(pixels):
             max(y for _, y in pixels) - top + 1)
 
 
-def grow(pixels, gap_x=1, gap_y=1):
+def grow(pixels, gap=1):
     return {
         (x + i, y + j) for x, y in pixels
-        for i in range(-gap_x, gap_x + 1) for j in range(-gap_y, gap_y + 1)
+        for i in range(-gap, gap + 1) for j in range(-gap, gap + 1)
     }
 
 
@@ -153,8 +154,8 @@ def shape(digit, w, h, sx, sy):
 class Style:
     """Collects the glyphs, sets, backings and layouts of one file."""
 
-    def __init__(self, screen):
-        self.screen = screen
+    def __init__(self, slot):
+        self.slot = slot
         self.glyphs, self.sets = [], []
         self.digits = []
 
@@ -186,13 +187,13 @@ class Style:
                 seen[chunk] = offset + len(body)
                 body += chunk
             offsets.append(seen[chunk])
-        header = bytes([*self.screen["slot"], len(glyphs), len(sets)])
+        header = bytes([*self.slot, len(glyphs), len(sets)])
         return header + struct.pack(f"<{len(offsets)}H", *offsets) + body
 
 
 def pack_glyph(pixels):
     left, top, width, height = bounds(pixels)
-    assert width <= 30, "src/c/ascii.c handles rows of 32 bits, outline included"
+    assert width <= 30, "src/c/characters.c handles rows of 32 bits, outline included"
     rows = bytearray((width + 7) // 8 * height)
     for x, y in pixels:
         x, y = x - left, y - top
@@ -233,9 +234,9 @@ def rectangles(pixels):
     return sorted(done)
 
 
-def mosaic(digit, style):
+def mosaic(digit, style, screen):
     """Brackets and slashes around the edge, dense symbols inside."""
-    font, w, h, sx, sy = style.screen["mosaic"]
+    font, w, h, sx, sy = screen["mosaic"]
     width, height, _ = BDF[font]
     layout = []
     cells = shape(digit, w, h, sx, sy)
@@ -260,9 +261,9 @@ def mosaic(digit, style):
     return [layout, layout], cell_pixels(cells, width, height), (w * width, h * height)
 
 
-def extruded(digit, style):
+def extruded(digit, style, screen):
     """A lit top edge, a mixed face, and a shadow down and to the right."""
-    font, w, h, sx, sy = style.screen["extruded"]
+    font, w, h, sx, sy = screen["extruded"]
     width, height, _ = BDF[font]
     layout = []
     cells = shape(digit, w, h, sx, sy)
@@ -283,6 +284,7 @@ def extruded(digit, style):
     return [layout, layout], cell_pixels(covered, width, height), size
 
 
+@cache
 def gap_sizes(sizes):
     """Finds the gaps that several different dense characters fill snugly.
 
@@ -348,21 +350,22 @@ def fill_with_gaps(region, gaps, rng):
     return layout
 
 
-def packed(digit, style):
+def packed(digit, style, screen):
     """Characters of every size, fitted together until the digit is full."""
-    w, h, stroke, sizes = style.screen["packed"]
+    w, h, stroke, sizes = screen["packed"]
     rng, region = random.Random(int(digit) + 90), shape(digit, w, h, stroke, stroke)
-    if not hasattr(style, "gaps"):
-        style.gaps = gap_sizes(sizes)
-    layouts = []
-    for _ in range(2):
-        layouts.append([
-            (x, y, style.add_set(WHITE, [pixels for _, pixels in style.gaps[gap]]))
-            for x, y, gap in fill_with_gaps(region, style.gaps, rng)
-        ])
+    gaps = gap_sizes(sizes)
+    layouts = [
+        [
+            (x, y, style.add_set(WHITE, [pixels for _, pixels in gaps[gap]]))
+            for x, y, gap in fill_with_gaps(region, gaps, rng)
+        ]
+        for _ in range(2)
+    ]
     return layouts, region, (w, h)
 
 
+@cache
 def characters_of_height(height):
     """Finds the box of that height that fits the most of the dense characters.
 
@@ -444,21 +447,21 @@ def pile_up(region, w, h, sizes, rng):
     return pile[::-1]
 
 
-def stacked(digit, style):
+def stacked(digit, style, screen):
     """Characters lying on top of each other, each with a thin outline."""
-    w, h, stroke, heights = style.screen["stacked"]
+    w, h, stroke, heights = screen["stacked"]
     rng, region = random.Random(int(digit) + 500), shape(digit, w, h, stroke, stroke)
-    if not hasattr(style, "sizes"):
-        style.sizes = [
-            (width, height, glyphs, share) for height, share in heights
-            for width, glyphs in [characters_of_height(height)]
+    sizes = [
+        (width, height, glyphs, share) for height, share in heights
+        for width, glyphs in [characters_of_height(height)]
+    ]
+    layouts = [
+        [
+            (x, y, style.add_set(OUTLINED, sizes[size][2]))
+            for x, y, size in pile_up(region, w, h, sizes, rng)
         ]
-    layouts = []
-    for _ in range(2):
-        layouts.append([
-            (x, y, style.add_set(OUTLINED, style.sizes[size][2]))
-            for x, y, size in pile_up(region, w, h, style.sizes, rng)
-        ])
+        for _ in range(2)
+    ]
     return layouts, region, (w, h)
 
 
@@ -468,14 +471,14 @@ STYLES = {
 
 
 def make_style(name, screen):
-    style = Style(screen)
+    style = Style(screen["slot"])
     slot_w, slot_h = screen["slot"]
     for digit in "0123456789":
-        layouts, region, (w, h) = STYLES[name](digit, style)
+        layouts, region, (w, h) = STYLES[name](digit, style, screen)
         left, top = (slot_w - w) // 2, (slot_h - h) // 2
         assert left >= 0 and top >= 0, f"{name} {digit} does not fit its slot"
         layouts = [[(x + left, y + top, s) for x, y, s in layout] for layout in layouts]
-        backing = grow(move(region, left, top), screen["outline"], screen["outline"])
+        backing = grow(move(region, left, top), screen["outline"])
         x, y, width, height = bounds(backing)
         assert x >= 0 and y >= 0 and x + width <= slot_w and y + height <= slot_h, (
             f"the outline of {name} {digit} does not fit its slot"

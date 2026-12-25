@@ -61,11 +61,9 @@ static int16_t prv_read_int16(const uint8_t *bytes) {
 }
 
 void weather_init(void) {
-    Weather saved;
-    if (persist_get_size(PERSIST_KEY_WEATHER) == (int)sizeof(saved) &&
-        persist_read_data(PERSIST_KEY_WEATHER, &saved, sizeof(saved)) ==
-            (int)sizeof(saved)) {
-        s_weather = saved;
+    // Another version of the app may have saved it in another shape.
+    if (persist_get_size(PERSIST_KEY_WEATHER) == (int)sizeof(s_weather)) {
+        persist_read_data(PERSIST_KEY_WEATHER, &s_weather, sizeof(s_weather));
     }
 }
 

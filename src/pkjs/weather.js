@@ -66,8 +66,8 @@ function read(properties, name, shape, field) {
   return property && property[shape] ? property[shape][field] : undefined;
 }
 
-function toDegrees(value) {
-  return typeof value === 'number' ? String(Math.round(value)) : '';
+function round(value, unknown) {
+  return typeof value === 'number' ? Math.round(value) : unknown;
 }
 
 // The values of a series, one for each day from the one that starts at start.
@@ -106,16 +106,14 @@ function toForecast(properties, today) {
 
   var bytes = [];
   function pushDegrees(value) {
-    var degrees = typeof value === 'number' ? Math.round(value) :
-      DEGREES_UNKNOWN;
+    var degrees = round(value, DEGREES_UNKNOWN);
     bytes.push(degrees & 0xff, (degrees >> 8) & 0xff);
   }
   for (var i = 0; i < count; i++) {
     pushDegrees(highs[i]);
     pushDegrees(lows[i]);
     bytes.push(CONDITIONS[codes[i]] || CONDITIONS.unknown);
-    bytes.push(typeof rain[i] === 'number' ? Math.round(rain[i]) :
-      RAIN_UNKNOWN);
+    bytes.push(round(rain[i], RAIN_UNKNOWN));
   }
   return bytes;
 }
@@ -129,10 +127,10 @@ function toMessage(properties) {
   var sunset = read(properties, 'sunset', 'timestamp', 'value');
   var message = {
     CONDITION: CONDITIONS[code] || CONDITIONS.unknown,
-    TEMPERATURE: toDegrees(degrees),
-    FEELS_LIKE: toDegrees(feelsLike),
-    SUNRISE: Math.round(sunrise || 0),
-    SUNSET: Math.round(sunset || 0)
+    TEMPERATURE: String(round(degrees, '')),
+    FEELS_LIKE: String(round(feelsLike, '')),
+    SUNRISE: round(sunrise, 0),
+    SUNSET: round(sunset, 0)
   };
   var today = findToday(properties);
   var forecast = today === null ? [] : toForecast(properties, today);

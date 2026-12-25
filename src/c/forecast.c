@@ -65,8 +65,7 @@ static void prv_draw_day(GBitmap *frame, const Day *day, int center, int top) {
     const int text_top  = top + weekday_size.h + LINE_GAP;
     labels_draw_condition(
         frame, day->condition,
-        GPoint(icon_left, text_top + (high_size.h - icon_size.h) / 2),
-        GColorWhite);
+        GPoint(icon_left, text_top + (high_size.h - icon_size.h) / 2));
     labels_draw_text(frame, high, GPoint(high_left, text_top), GColorWhite,
                      false);
     labels_draw_text(frame, low, GPoint(low_left, text_top), GColorMelon,
@@ -92,12 +91,12 @@ static void prv_draw_sun_times(GBitmap *frame, time_t sunrise, time_t sunset,
     const int   half_gap  = 5;
 
     const int rise_left = center - half_gap - text_left - rise_size.w;
-    labels_draw_sunrise(frame, GPoint(rise_left, icon_top), GColorWhite);
+    labels_draw_sunrise(frame, GPoint(rise_left, icon_top));
     labels_draw_text(frame, rise, GPoint(rise_left + text_left, top),
                      GColorWhite, false);
 
     const int set_left = center + half_gap;
-    labels_draw_sunset(frame, GPoint(set_left, icon_top), GColorWhite);
+    labels_draw_sunset(frame, GPoint(set_left, icon_top));
     labels_draw_text(frame, set, GPoint(set_left + text_left, top), GColorWhite,
                      false);
 }

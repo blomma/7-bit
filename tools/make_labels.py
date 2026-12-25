@@ -28,6 +28,10 @@ CLOUD = """
 .#############.
 """
 
+# the sizes that src/c/labels.h gives the icons
+CONDITION_SIZE = (15, 13)
+SUN_SIZE = (11, 10)
+
 # in the order of the Condition enum in src/c/weather.h
 CONDITIONS = [
     # unknown
@@ -140,9 +144,10 @@ SUNSET = """
 """
 
 
-def drawing(text):
+def drawing(text, size):
     rows = [line.strip() for line in text.split("\n") if line.strip()]
-    assert len({len(row) for row in rows}) == 1, "the rows differ in length"
+    assert {len(row) for row in rows} == {size[0]}, "a row has the wrong length"
+    assert len(rows) <= size[1], "there are too many rows"
     return {
         (x, y) for y, row in enumerate(rows) for x, char in enumerate(row)
         if char == "#"
@@ -155,10 +160,10 @@ def main():
     fuller = text_glyphs(TEXT, TEXT_SIZE, threshold=100)
     glyphs[TEXT.index("U")] = fuller[TEXT.index("U")]
     height = max(top + h for _, top, _, h in map(bounds, glyphs))
-    style = Style({"slot": (SPACE, height)})
+    style = Style((SPACE, height))
     style.add_set(WHITE, glyphs)
-    style.add_set(WHITE, [drawing(text) for text in CONDITIONS])
-    style.add_set(WHITE, [drawing(text) for text in (SUNRISE, SUNSET)])
+    style.add_set(WHITE, [drawing(text, CONDITION_SIZE) for text in CONDITIONS])
+    style.add_set(WHITE, [drawing(text, SUN_SIZE) for text in (SUNRISE, SUNSET)])
     OUT.write_bytes(style.pack())
     print(f"{OUT.relative_to(ROOT)} {OUT.stat().st_size} bytes")
 

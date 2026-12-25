@@ -32,6 +32,8 @@ var RETRY_MS = 10 * 1000;
 var waiting = [];
 var waitTimer = null;
 var retryTimer = null;
+// Counts the styles that were sent, to tell which one was the last.
+var pushes = 0;
 
 function isStyle(value) {
   return typeof value === 'number' && STYLES[value] !== undefined;
@@ -91,9 +93,10 @@ function tellPage() {
 function push(onDone) {
   clearTimeout(retryTimer);
   var style = load().style;
+  var number = ++pushes;
   Pebble.sendAppMessage({ STYLE: style }, function () {
-    // Another style may have been saved in the meantime.
-    if (load().style === style) {
+    // Another one may have been sent in the meantime, even of the same style.
+    if (number === pushes) {
       store({ style: style, pending: false });
     }
     onDone(true);

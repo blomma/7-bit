@@ -20,9 +20,17 @@ uint8_t *characters_load(uint32_t resource_id);
 // The slot size in the header.
 GSize characters_slot_size(const uint8_t *data);
 
-// Entry number index of the offsets: the glyphs, then the sets, then the
-// digits.
-const uint8_t *characters_entry(const uint8_t *data, int index);
+const uint8_t *characters_set(const uint8_t *data, int index);
+
+// The backing of a digit: how many rectangles it has, then those.
+const uint8_t *characters_backing(const uint8_t *data, int digit);
+
+// One of the layouts of a digit: how many characters it has, then those.
+#define LAYOUTS_PER_DIGIT 2
+const uint8_t *characters_layout(const uint8_t *data, int digit, int index);
+
+const uint8_t *characters_glyph(const uint8_t *data, const uint8_t *set,
+                                int index);
 
 // A random glyph of a set.
 const uint8_t *characters_pick(const uint8_t *data, const uint8_t *set,
@@ -34,8 +42,9 @@ uint32_t characters_random(uint32_t *state);
 // One row of a glyph, lowest bit on the left. Rows outside the glyph are empty.
 uint32_t characters_glyph_row(const uint8_t *glyph, int y);
 
-void characters_draw_row(GBitmap *frame, uint32_t bits, int left, int y,
-                         GColor color);
+// A row of the frame buffer, which has no pixels if it is outside the frame. On
+// a round display the rows differ in length.
+GBitmapDataRowInfo characters_frame_row(const GBitmap *frame, int y);
 
 void characters_draw_glyph(GBitmap *frame, const uint8_t *glyph, GPoint origin,
                            GColor color);

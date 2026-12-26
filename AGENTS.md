@@ -39,9 +39,9 @@ After every change, build, install, look at the result and read the logs. Do not
 
 ```bash
 pebble build
-pebble install --emulator emery --logs   # streams APP_LOG output; Ctrl-C once the app is up
+pebble install --emulator emery --logs                 # streams APP_LOG output; Ctrl-C once the app is up
 pebble screenshot --scale 6 --no-open screenshot.png   # then view screenshot.png
-pebble emu-button click select                          # drive the app
+pebble emu-button click back                           # turn on the backlight, which animates the sky
 pebble screenshot --scale 6 --no-open screenshot.png   # check the new state
 ```
 
@@ -58,7 +58,7 @@ If you're running in an environment without a window server (e.g., headless Linu
 ```bash
 pebble install --emulator emery --vnc
 pebble screenshot --vnc --scale 6 --no-open screenshot.png
-pebble emu-button --emulator emery --vnc click select
+pebble emu-button --emulator emery --vnc click back
 ```
 
 The `--vnc` flag enables a VNC-based display backend that doesn't require X11.
@@ -66,16 +66,16 @@ The `--vnc` flag enables a VNC-based display backend that doesn't require X11.
 ## Project Structure
 
 ```
-src/           - C source files for the watchapp
+src/             - C source files for the watchapp
 src/pkjs/        - PebbleKitJS files: the weather, the sun and the moon, and the settings page (config.html) with its backend (settings.js)
-worker_src/    - Worker source files (optional, not present)
+worker_src/      - Worker source files (optional, not present)
 resources/       - Generated character data of the digits, the sky and the small text
 tools/           - Python scripts that generate resources/, and their fonts
 ```
 
 ## Configuration
 
-By default, this project is initialized as a watchface. To make it an app, replace "watchface": true with "watchface": false in package.json.
+This is a watchface, not an app: `package.json` has `"watchface": true`. The platforms, the resources and the message keys are in that file too.
 
 ## Architecture
 
@@ -129,38 +129,15 @@ Key Entry Points:
 - **Comments:** Write them for a reader who is new to C and Pebble and wants to change the code themselves. In new and changed code, say in short, plain sentences what happens and why, explain a C or Pebble idea once, where it first matters, and say a little more where the code draws to the screen. Don't repeat what a line plainly says, and update the comments when the code under them changes. `src/main.c` opens with the reading guide: which file does what, how the app runs, and the C to know. Keep it in step.
 - Whenever making changes, run `pebble screenshot --scale 6 --no-open screenshot.png` and view the screenshot to make sure it's what the user requested. If not, make more changes until it does what it's supposed to.
 
-## Emulator Button Control
+## Emulator Buttons
 
-Control emulator buttons programmatically with `pebble emu-button`:
+The watchface has no button handlers, so buttons do not drive it. They are still of use in the emulator, to turn on the backlight, which animates the sky for two seconds:
 
 ```bash
-# Click a button (press and release)
-pebble emu-button click select
-
-# Long press (e.g., 2 seconds to exit app)
-pebble emu-button click back --duration 2000
-
-# Repeat clicks (e.g., scroll down 5 times)
-pebble emu-button click down --repeat 5
-
-# Faster repeat interval
-pebble emu-button click up --repeat 3 --interval 100
+pebble emu-button click back
 ```
 
-**Actions:**
-
-- `click` - Press then release (use `--duration` for long press)
-- `push` - Hold button down (use `release` to let go)
-- `release` - Release all buttons
-
-**Buttons:** `back`, `up`, `select`, `down`
-
-**Best Practices:**
-
-- Use `click` for normal navigation and selection
-- Use `click --duration 2000` for long press (e.g., back button to exit)
-- Use `--repeat` to scroll through menus instead of multiple commands
-- After making UI changes, take a screenshot to verify the result
+`pebble emu-tap` does not turn on the backlight. Run `pebble emu-button --help` for the other buttons and actions.
 
 ## AI Interaction Guidelines
 

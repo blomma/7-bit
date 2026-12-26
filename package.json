@@ -1,6 +1,7 @@
 {
     "name": "7-bit",
     "author": "Mikael Hultgren",
+    "license": "MIT",
     "version": "1.0.1",
     "keywords": [
         "pebble-app"

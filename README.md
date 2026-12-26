@@ -173,9 +173,9 @@ brew install clang-format
 `uv tool install clang-format==23.1.8` installs it on any system. Then run:
 
 ```sh
-clang-format src/sky.c | diff src/sky.c -  # show what it would change
+clang-format src/sky.c | diff src/sky.c -    # show what it would change
 clang-format -i src/sky.c                    # reformat a file in place
-clang-format -i src/*.c src/*.h            # reformat the whole codebase
+clang-format -i src/*.c src/*.h              # reformat the whole codebase
 ```
 
 Other versions lay out some of the code differently with the same
@@ -191,9 +191,9 @@ The files in `resources` are made for the size of their displays.
 ## Project layout
 
 ```
-src/           C source for the watchapp
+src/             C source for the watchapp
 src/pkjs/        PebbleKit JS (phone-side) source: the settings page and the weather
-worker_src/    Background worker source, if any
+worker_src/      Background worker source, if any
 resources/       The character data of the digits, the sky and the small text
 tools/           The scripts that write that data and its copy in the settings page, and
                  their fonts
@@ -205,3 +205,14 @@ wscript          Build rules — usually no need to edit
 ## Documentation
 
 Full SDK docs, tutorials, and API reference: <https://developer.repebble.com>
+
+## License
+
+The code is under the [MIT License](LICENSE). The fonts in `tools/fonts` are not part of
+that, and have terms of their own:
+
+- **JetBrains Mono** is under the SIL Open Font License 1.1, in
+  `tools/fonts/JetBrainsMono-OFL.txt`
+- **The X11 fonts**, `4x6.bdf`, `5x8.bdf` and `6x10.bdf`, are in the public domain. They
+  come from the [Unicode fonts](https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html) that
+  Markus Kuhn maintains

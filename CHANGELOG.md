@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.0.1](https://github.com/blomma/7-bit/compare/v1.0.0...v1.0.1) (2026-12-26)
+
+### Bug Fixes
+
+- **tools:** compare the settings page after formatting it ([a7f3708](https://github.com/blomma/7-bit/commit/a7f370833f2c6840708f806c73c6d2a5d64adc9a))
+
 ## 1.0.0 (2026-12-26)
 
 ### Features

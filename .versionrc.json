@@ -1,0 +1,6 @@
+{
+    "scripts": {
+        "prerelease": "pebble build",
+        "postchangelog": "npx --yes prettier@3.10.2 --write CHANGELOG.md"
+    }
+}

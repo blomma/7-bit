@@ -133,6 +133,33 @@ pebble install --emulator emery path/to/almanac.pbw
 pebble emu-set-location --emulator emery -- -33.87 151.21
 ```
 
+## Releasing
+
+The version in `package.json` follows [Semantic Versioning](https://semver.org) and is
+worked out from the commit messages since the last release, which follow
+[Conventional Commits](https://www.conventionalcommits.org):
+
+- **Major**: a commit with `!` after its type, such as `feat!:`, or a
+  `BREAKING CHANGE:` footer
+- **Minor**: a `feat:` commit
+- **Patch**: anything else
+
+Commit your work first. Then run:
+
+```sh
+npm run release -- --dry-run          # show what it would do
+npm run release                       # make the release
+git push --follow-tags origin main
+```
+
+This builds the app, and stops if that fails. It then sets the version, adds the changes
+to `CHANGELOG.md`, commits both and tags the commit, such as `v1.1.0`. To choose the
+version yourself, use `npm run release -- --release-as 1.2.0`.
+
+Do not use `--prerelease`: the Pebble SDK does not build versions such as `1.2.0-beta.1`.
+
+The settings are in `.versionrc.json`.
+
 ## Formatting the C code
 
 The C sources follow `.clang-format` in the repository root. Use `clang-format`
@@ -170,6 +197,7 @@ resources/       The character data of the digits, the sky and the small text
 tools/           The scripts that write that data and its copy in the settings page, and
                  their fonts
 package.json     Project metadata (UUID, platforms, resources, message keys)
+.versionrc.json  What a release runs: the build and the formatting of the changelog
 wscript          Build rules — usually no need to edit
 ```
 

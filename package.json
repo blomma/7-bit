@@ -1,82 +1,82 @@
 {
-  "name": "7-bit",
-  "author": "Mikael Hultgren",
-  "version": "1.0.0",
-  "keywords": [
-    "pebble-app"
-  ],
-  "private": true,
-  "pebble": {
-    "displayName": "7-bit",
-    "uuid": "d1efd17d-fd1e-482c-a9f2-2618cce9a41a",
-    "sdkVersion": "3",
-    "enableMultiJS": true,
-    "targetPlatforms": [
-      "emery",
-      "gabbro"
+    "name": "7-bit",
+    "author": "Mikael Hultgren",
+    "version": "1.0.0",
+    "keywords": [
+        "pebble-app"
     ],
-    "watchapp": {
-      "watchface": true
-    },
-    "messageKeys": [
-      "STYLE",
-      "CONDITION",
-      "TEMPERATURE",
-      "SUNRISE",
-      "SUNSET",
-      "NEXT_SUNRISE",
-      "NEXT_SUNSET",
-      "NEW_MOON",
-      "SOUTHERN",
-      "FEELS_LIKE",
-      "FORECAST_START",
-      "FORECAST",
-      "SYNC_REQUEST"
-    ],
-    "usesPermissions": [
-      {
-        "name": "Location",
-        "reason": "To show the weather, the sun and the moon where you are",
-        "required": false
-      }
-    ],
-    "resources": {
-      "media": [
-        {
-          "type": "raw",
-          "name": "DIGITS_MOSAIC",
-          "file": "digits/mosaic.bin"
+    "private": true,
+    "pebble": {
+        "displayName": "7-bit",
+        "uuid": "d1efd17d-fd1e-482c-a9f2-2618cce9a41a",
+        "sdkVersion": "3",
+        "enableMultiJS": true,
+        "targetPlatforms": [
+            "emery",
+            "gabbro"
+        ],
+        "watchapp": {
+            "watchface": true
         },
-        {
-          "type": "raw",
-          "name": "DIGITS_EXTRUDED",
-          "file": "digits/extruded.bin"
+        "messageKeys": [
+            "STYLE",
+            "CONDITION",
+            "TEMPERATURE",
+            "SUNRISE",
+            "SUNSET",
+            "NEXT_SUNRISE",
+            "NEXT_SUNSET",
+            "NEW_MOON",
+            "SOUTHERN",
+            "FEELS_LIKE",
+            "FORECAST_START",
+            "FORECAST",
+            "SYNC_REQUEST"
+        ],
+        "usesPermissions": [
+            {
+                "name": "Location",
+                "reason": "To show the weather, the sun and the moon where you are",
+                "required": false
+            }
+        ],
+        "resources": {
+            "media": [
+                {
+                    "type": "raw",
+                    "name": "DIGITS_MOSAIC",
+                    "file": "digits/mosaic.bin"
+                },
+                {
+                    "type": "raw",
+                    "name": "DIGITS_EXTRUDED",
+                    "file": "digits/extruded.bin"
+                },
+                {
+                    "type": "raw",
+                    "name": "DIGITS_PACKED",
+                    "file": "digits/packed.bin"
+                },
+                {
+                    "type": "raw",
+                    "name": "DIGITS_STACKED",
+                    "file": "digits/stacked.bin"
+                },
+                {
+                    "type": "raw",
+                    "name": "SKY",
+                    "file": "sky/sky.bin"
+                },
+                {
+                    "type": "raw",
+                    "name": "LABELS",
+                    "file": "labels.bin"
+                }
+            ]
         },
-        {
-          "type": "raw",
-          "name": "DIGITS_PACKED",
-          "file": "digits/packed.bin"
-        },
-        {
-          "type": "raw",
-          "name": "DIGITS_STACKED",
-          "file": "digits/stacked.bin"
-        },
-        {
-          "type": "raw",
-          "name": "SKY",
-          "file": "sky/sky.bin"
-        },
-        {
-          "type": "raw",
-          "name": "LABELS",
-          "file": "labels.bin"
-        }
-      ]
-    },
-    "capabilities": [
-      "configurable"
-    ],
-    "configPage": "src/pkjs/config.html"
-  }
+        "capabilities": [
+            "configurable"
+        ],
+        "configPage": "src/pkjs/config.html"
+    }
 }

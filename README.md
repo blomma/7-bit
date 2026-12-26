@@ -111,15 +111,17 @@ once:
 
 ```json
 {
-  "weather/location": [
-    {
-      "instanceId": "home",
-      "properties": {
-        "temperature": { "numericValue": { "value": -4, "unit": "°C" } },
-        "condition_code": { "longText": { "text": "light_snow" } }
-      }
-    }
-  ]
+    "weather/location": [
+        {
+            "instanceId": "home",
+            "properties": {
+                "temperature": {
+                    "numericValue": { "value": -4, "unit": "°C" }
+                },
+                "condition_code": { "longText": { "text": "light_snow" } }
+            }
+        }
+    ]
 }
 ```
 

@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>7-bit</title>
-    <!--
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>7-bit</title>
+        <!--
   The settings page, bundled in the pbw as its configPage. The Pebble app opens
   it and provides Pebble.sendMessage(), which reaches src/pkjs/settings.js:
     { type: "load" }        -> { live, pending, style, styles }
@@ -14,393 +14,411 @@
   settings.js also sends { type: "state", state } when it hears from the watch
   while the page is open. The state is the same as the answer to "load".
 -->
-    <style>
-      * {
-        box-sizing: border-box;
-        -webkit-tap-highlight-color: transparent;
-      }
-      body {
-        margin: 0;
-        padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-        background: #222;
-        color: #f2f2f2;
-        font-family:
-          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        font-size: 15px;
-        line-height: 1.35;
-      }
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 12px;
-      }
-      .title {
-        font-size: 20px;
-        margin: 0;
-      }
-      .status {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: #303030;
-        color: #ccc;
-      }
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        flex-shrink: 0;
-        background: #777;
-      }
-      .dot.live {
-        background: #35c759;
-      }
-      .dot.waiting {
-        background: #ff9f0a;
-      }
-      .notice {
-        background: #332c1f;
-        border: 1px solid #594726;
-        color: #ffd68a;
-        border-radius: 10px;
-        padding: 9px 12px;
-        font-size: 13px;
-        margin-bottom: 14px;
-      }
-      .notice.error {
-        background: #4a2020;
-        border-color: #8a3535;
-        color: #ffb3b3;
-      }
-      .section-title {
-        font-size: 12px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #aaa;
-        margin: 16px 2px 8px;
-      }
-      .styles {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-      }
-      .style {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding: 10px;
-        border: 2px solid #404040;
-        border-radius: 12px;
-        background: #303030;
-        color: inherit;
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
-      }
-      .style[aria-checked="true"] {
-        border-color: #ff5a5f;
-      }
-      .style canvas {
-        width: 100%;
-        border-radius: 4px;
-      }
-      .name {
-        font-weight: 600;
-      }
-      .style[aria-checked="true"] .name {
-        color: #ff8589;
-      }
-      .hint {
-        font-size: 13px;
-        color: #aaa;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="header">
-      <h1 class="title">7-bit</h1>
-      <div class="status" role="status">
-        <span class="dot" id="dot"></span><span id="status">Loading…</span>
-      </div>
-    </div>
-    <div class="notice" id="notice" role="status" hidden></div>
-    <div id="editor" hidden>
-      <h2 class="section-title" id="styles-title">Digit style</h2>
-      <div
-        class="styles"
-        id="styles"
-        role="radiogroup"
-        aria-labelledby="styles-title"
-      ></div>
-    </div>
-    <script>
-      "use strict";
-
-      // previews: begin (tools/config_previews.py)
-      const PREVIEWS = [
-        "MmATB3QAfgCIAJIAnQCnAK4AtAC6AMEAygDVAOEA7AD3AAEBBgEQARoBJQEoAS0BMAE2AT4BQwFIAVkBWQEUAiECIQKjArgCuAJkA3kDeQMlBDYENgTBBNYE1gSCBZsFmwVZBmYGZgbfBvwG/AbDB9wH3AcAAQQGCAgEAgEBAQEDBgcBAQEBBwEBAgYCAQEBAQIAAAQHDAIEAwQCDAABBAYBAQIECAgAAwQDDwAPAAEEAgoFAQEDAgIFAQEDAwUFBQEBAwUBBQIFBAAABAcCBQUCBQUKAAAFCAwSGRUVCQIMAAAFBwoKHwofCgoAAAUHBA4FDhQOBAABBAYGCQYJCQYABwQBDwEBAwYHBAQEBAcBAQIGAQICAgIBAAAEBwMEAgwCBAMAAQAAAwECAwABBAAEBQYHCAAGCQoLDA0OAAMFDwYAAxAREgQDCiwUAx4TJANCLBQcHhMkPgUMAAUUAQUcAQUkAQUsAQU0AQU8AQVEAQVMAgoMAwoUBAocBAokBAosBAo0BAo8BApEBApMBQ8MAw8UBA8cBg8kBg8sBg80Bg88Bg9EBA9MBRQMAxQUBRREAxRMBRkMAxkUBRlEAxlMBR4MAx4UBB4cAR4kAR4sAR40AR48AR5EBB5MBSMMAyMUBCMcBCMkBCMsBCM0BCM8BCNEBCNMBSgMAigUBigcBigkBigsBig0Big8BihEBihMAAMDCiIUA0IsFBIeEyQrBQwABRQCBUQABUwCCgwDChQFCkQDCkwFDwwDDxQFD0QDD0wFFAwDFBQEFBwBFCQBFCwBFDQBFDwBFEQEFEwFGQwDGRQEGRwEGSQEGSwEGTQEGTwEGUQEGUwFHgwCHhQGHhwGHiQGHiwGHjQGHjwGHkQEHkwFI0QDI0wFKEQCKEwABQMKLBQDIiwUAzYTDANCLBQcHhMEOQUMAAUUAgUkAAUsAQU0AQU8AQVEAQVMAgoMAwoUBQokAwosBAo0BAo8BApEBApMBQ8MAw8UBQ8kAw8sBA80Bg88Bg9EBA9MBRQMAxQUBRQkAxQsBRREAxRMBRkMAxkUBRkkAxksBRlEAxlMBR4MAx4UBB4cAR4kBB4sBR5EAx5MBSMMAyMUBCMcBCMkBCMsBSNEAyNMBSgMAigUBigcBigkBigsAChEAihMAAUDCiwUAyIsFANCLBQcHhMEHDYTDDkFDAAFFAIFJAAFLAIFRAAFTAIKDAMKFAUKJAMKLAUKRAMKTAUPDAMPFAUPJAMPLAUPRAMPTAUUDAMUFAUUJAMULAUURAMUTAUZDAMZFAUZJAMZLAUZRAMZTAUeDAMeFAQeHAEeJAQeLAQeNAEePAEeRAQeTAUjDAMjFAQjHAQjJAQjLAQjNAQjPAQjRAQjTAUoDAIoFAYoHAYoJAYoLAYoNAYoPAYoRAYoTAAEAwoTGAMiLBQcChMYHDYTIC4FDAAFFAEFHAEFJAEFLAIKDAMKFAQKHAQKJAQKLAUPDAIPFAYPHAYPJAQPLAUUJAMULAUZJAMZLAUeDAAeFAEeHAEeJAQeLAQeNAEePAEeRAEeTAIjDAMjFAQjHAQjJAQjLAQjNAQjPAQjRAQjTAUoDAIoFAYoHAYoJAYoLAYoNAYoPAYoRAYoTAAFAwosFAMeEwQDIiwUA0IsFBw2Eww5BQwABRQBBRwBBSQBBSwCBUQABUwCCgwDChQEChwECiQECiwFCkQDCkwFDwwDDxQEDxwGDyQEDywFD0QDD0wFFAwDFBQFFCQDFCwFFEQDFEwFGQwDGRQFGSQDGSwFGUQDGUwFHgwDHhQFHiQDHiwEHjQBHjwBHkQEHkwFIwwDIxQFIyQDIywEIzQEIzwEI0QEI0wFKAwCKBQAKCQCKCwGKDQGKDwGKEQGKEwABgMKLBQDHhMEAyIsFAM2EwwDQiwUHDYTDD8FDAAFFAEFHAEFJAEFLAEFNAEFPAEFRAEFTAIKDAMKFAQKHAQKJAQKLAQKNAQKPAQKRAQKTAUPDAMPFAQPHAYPJAQPLAQPNAYPPAYPRAQPTAUUDAMUFAUUJAMULAUURAMUTAUZDAMZFAUZJAMZLAUZRAMZTAUeDAMeFAUeJAMeLAQeNAEePAEeRAQeTAUjDAMjFAUjJAMjLAQjNAQjPAQjRAQjTAUoDAIoFAAoJAIoLAYoNAYoPAYoRAYoTAADAwosFAMeEwgcHhM4KAUMAAUUAQUcAgoMAwoUBAocBQ8MAw8UBA8cABQMAxQUBRkMAxkUBR4MAx4UBB4cAR4kAR4sAR40AR48AR5EAR5MAiMMAyMUBCMcBCMkBCMsBCM0BCM8BCNEBCNMBSgMAigUBigcBigkBigsBig0Big8BihEBihMAAcDCiwUAx4TBAMiLBQDNhMMA0IsFBweEwQcNhMMQgUMAAUUAQUcAQUkAQUsAQU0AQU8AQVEAQVMAgoMAwoUBAocBAokBAosBAo0BAo8BApEBApMBQ8MAw8UBA8cBg8kBA8sBA80Bg88Bg9EBA9MBRQMAxQUBRQkAxQsBRREAxRMBRkMAxkUBRkkAxksBRlEAxlMBR4MAx4UBB4cAR4kBB4sBB40AR48AR5EBB5MBSMMAyMUBCMcBCMkBCMsBCM0BCM8BCNEBCNMBSgMAigUBigcBigkBigsBig0Big8BihEBihMAAYDCiwUAx4TBAMiLBQDQiwUHB4TBBw2Eww8BQwABRQBBRwBBSQBBSwCBUQABUwCCgwDChQEChwECiQECiwFCkQDCkwFDwwDDxQEDxwGDyQEDywFD0QDD0wFFAwDFBQFFCQDFCwFFEQDFEwFGQwDGRQFGSQDGSwFGUQDGUwFHgwDHhQEHhwBHiQEHiwEHjQBHjwBHkQEHkwFIwwDIxQEIxwEIyQEIywEIzQEIzwEI0QEI0wFKAwCKBQGKBwGKCQGKCwGKDQGKDwGKEQGKEwA", // mosaic
-        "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KTAAKTYAKTwAKUIAKUgAKU4ABQwBBRICBRgCBR4CBSQCBSoCBTACBTYCBTwCBUICBUgCCQwBCRIDCRgDCR4DCSQDCSoDCTADCTYDCTwDCUIDCUgDDQwBDRIDDRgDDR4DDSQDDSoDDTADDTYDDTwDDUIDDUgDEQwBERIDESQBESoDEUIBEUgDFQwBFRIDFSQBFSoDFUIBFUgDGQwBGRIDGSQBGSoDGUIBGUgDHQwBHRIDHRgCHR4CHSQDHSoDHTACHTYCHTwCHUIDHUgDIQwBIRIDIRgDIR4DISQDISoDITADITYDITwDIUIDIUgDJQwBJRIDJRgDJR4DJSQDJSoDJTADJTYDJTwDJUIDJUgDCQMKKAYDECwQAyAUAgMiLBADQCwQBzIoBgdQKAYbIBQCGzgUCGcJMAAJTgANMAANTgARGAARHgARMAARTgAVGAAVMAAVTgAZGAAZMAAZTgAdTgAhTgAlTgApEgApGAApHgApJAApKgApMAApNgApPAApQgApSAApTgAFDAEFEgIFGAIFHgIFJAIFKgIFQgEFSAIJDAEJEgMJGAMJHgMJJAMJKgMJQgEJSAMNDAENEgMNGAMNHgMNJAMNKgMNQgENSAMRDAEREgMRJAERKgMRQgERSAMVDAEVEgMVJAEVKgMVQgEVSAMZDAEZEgMZJAEZKgMZQgEZSAMdDAEdEgMdGAIdHgIdJAMdKgMdMAIdNgIdPAIdQgMdSAMhDAEhEgMhGAMhHgMhJAMhKgMhMAMhNgMhPAMhQgMhSAMlDAElEgMlGAMlHgMlJAMlKgMlMAMlNgMlPAMlQgMlSAM=", // extruded
-        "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", // packed
-        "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", // stacked
-      ];
-      // previews: end
-
-      // Reds, white and grays as the display of the watch shows them, which is paler
-      // than their names say: the colors that `pebble screenshot` gives.
-      const BAND = "#e35462";
-      const BACKING = "#000000";
-      const WHITE = "#ffffff";
-      const SHADOW = "#545454";
-
-      // The values match the Ink enum in src/characters.h.
-      const INK_SHADOW = 1;
-      const INK_OUTLINED = 2;
-
-      const PREVIEW_DIGITS = [2, 3];
-      // Canvas pixels for each pixel of the watch, so that they stay sharp.
-      const PREVIEW_SCALE = 4;
-
-      const READY_TIMEOUT_MS = 10000;
-
-      const $ = (id) => document.getElementById(id);
-
-      // The style that is chosen on the page, or null if none is.
-      let chosen = null;
-      // Counts the choices, to tell which one was the last.
-      let choices = 0;
-      // Whether the last choice is still on its way.
-      let saving = false;
-
-      function setStatus(kind, text) {
-        $("dot").className = `dot ${kind}`;
-        $("status").textContent = text;
-      }
-
-      function setNotice(kind, text) {
-        $("notice").className = `notice ${kind}`;
-        $("notice").textContent = text;
-        $("notice").hidden = !text;
-      }
-
-      // Draws digits the way src/main.c does. tools/make_digits.py describes the
-      // format of the data.
-      function drawPreview(canvas, base64) {
-        const data = Uint8Array.from(atob(base64), (char) =>
-          char.charCodeAt(0)
-        );
-        const [slotWidth, slotHeight, glyphCount, setCount] = data;
-        const entry = (index) => {
-          const at = 4 + index * 2;
-          return data.subarray(data[at] | (data[at + 1] << 8));
-        };
-        const randomBelow = (count) => Math.floor(Math.random() * count);
-
-        canvas.width = slotWidth * PREVIEW_DIGITS.length * PREVIEW_SCALE;
-        canvas.height = slotHeight * PREVIEW_SCALE;
-        const context = canvas.getContext("2d");
-        context.scale(PREVIEW_SCALE, PREVIEW_SCALE);
-        const fill = (color, x, y, width, height) => {
-          context.fillStyle = color;
-          context.fillRect(x, y, width, height);
-        };
-
-        // Calls draw with the place of each pixel of a glyph.
-        const eachPixel = (glyph, draw) => {
-          const [left, top, width, height] = glyph;
-          const rowBytes = (width + 7) >> 3;
-          for (let y = 0; y < height; y++) {
-            for (let x = 0; x < width; x++) {
-              if (glyph[4 + y * rowBytes + (x >> 3)] & (1 << (x & 7))) {
-                draw(left + x, top + y);
-              }
+        <style>
+            * {
+                box-sizing: border-box;
+                -webkit-tap-highlight-color: transparent;
             }
-          }
-        };
-
-        fill(BAND, 0, 0, slotWidth * PREVIEW_DIGITS.length, slotHeight);
-        PREVIEW_DIGITS.forEach((digit, slot) => {
-          const origin = slot * slotWidth;
-          const first = glyphCount + setCount + digit * 3;
-
-          const backing = entry(first);
-          for (let i = 0; i < backing[0]; i++) {
-            const [x, y, width, height] = backing.subarray(1 + i * 4);
-            fill(BACKING, origin + x, y, width, height);
-          }
-
-          const layout = entry(first + 1 + randomBelow(2));
-          for (let i = 0; i < layout[0]; i++) {
-            const [x, y, setIndex] = layout.subarray(1 + i * 3);
-            const set = entry(glyphCount + setIndex);
-            const glyph = entry(set[2 + randomBelow(set[1])]);
-            if (set[0] === INK_OUTLINED) {
-              eachPixel(glyph, (px, py) =>
-                fill(BACKING, origin + x + px - 1, y + py - 1, 3, 3)
-              );
+            body {
+                margin: 0;
+                padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+                background: #222;
+                color: #f2f2f2;
+                font-family:
+                    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                    sans-serif;
+                font-size: 15px;
+                line-height: 1.35;
             }
-            const color = set[0] === INK_SHADOW ? SHADOW : WHITE;
-            eachPixel(glyph, (px, py) =>
-              fill(color, origin + x + px, y + py, 1, 1)
-            );
-          }
-        });
-      }
-
-      function showChosen() {
-        [...$("styles").children].forEach((option, index) => {
-          option.setAttribute("aria-checked", String(index === chosen));
-        });
-      }
-
-      function styleOption({ name, hint }, index) {
-        const option = document.createElement("button");
-        option.type = "button";
-        option.className = "style";
-        option.setAttribute("role", "radio");
-
-        const canvas = document.createElement("canvas");
-        drawPreview(canvas, PREVIEWS[index]);
-        const nameLine = document.createElement("span");
-        nameLine.className = "name";
-        nameLine.textContent = name;
-        const hintLine = document.createElement("span");
-        hintLine.className = "hint";
-        hintLine.textContent = hint;
-        option.append(canvas, nameLine, hintLine);
-
-        option.addEventListener("click", () => choose(index));
-        return option;
-      }
-
-      function showSynced() {
-        setStatus("live", "Synced");
-        setNotice("", "");
-      }
-
-      function showWaiting() {
-        setStatus("waiting", "Waiting for watch");
-        setNotice(
-          "",
-          "Your change is saved. The watch gets it when it is in reach again."
-        );
-      }
-
-      function showState(state) {
-        if (!$("styles").children.length) {
-          $("styles").append(...state.styles.map(styleOption));
-        }
-        chosen = state.style;
-        showChosen();
-        $("editor").hidden = false;
-
-        if (state.live) {
-          showSynced();
-        } else if (state.pending) {
-          showWaiting();
-        } else {
-          setStatus("waiting", "Not connected");
-          setNotice(
-            "",
-            "Could not reach the watch. You can still choose a style: the watch gets it when it is in reach again."
-          );
-        }
-      }
-
-      function showFailure(text) {
-        setStatus("", "Unavailable");
-        setNotice("error", text);
-      }
-
-      // Always gives an answer, with an error in it if there was none.
-      async function ask(message) {
-        try {
-          return (
-            (await Pebble.sendMessage("pkjs", message)) || {
-              error: "no answer",
+            .header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 12px;
             }
-          );
-        } catch (error) {
-          return { error: String(error) };
-        }
-      }
-
-      // Saves a style as soon as it is chosen.
-      async function choose(style) {
-        const number = ++choices;
-        chosen = style;
-        showChosen();
-        saving = true;
-        setStatus("waiting", "Saving…");
-        const answer = await ask({ type: "save", style });
-        if (number !== choices) {
-          // Another one was chosen in the meantime, and its answer is the one to show.
-          return;
-        }
-        saving = false;
-        if (answer.error) {
-          showFailure(`Could not save: ${answer.error}`);
-        } else if (answer.synced) {
-          showSynced();
-        } else {
-          showWaiting();
-        }
-      }
-
-      // Waits until the Pebble app has started the phone script. An event that came
-      // before this is given again to a listener that is added late.
-      function phoneScriptReady() {
-        return new Promise((resolve, reject) => {
-          setTimeout(reject, READY_TIMEOUT_MS);
-          Pebble.addEventListener("ready", (event) => {
-            if (event.target === "pkjs") {
-              resolve();
+            .title {
+                font-size: 20px;
+                margin: 0;
             }
-          });
-        });
-      }
+            .status {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 12px;
+                padding: 4px 10px;
+                border-radius: 999px;
+                background: #303030;
+                color: #ccc;
+            }
+            .dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                flex-shrink: 0;
+                background: #777;
+            }
+            .dot.live {
+                background: #35c759;
+            }
+            .dot.waiting {
+                background: #ff9f0a;
+            }
+            .notice {
+                background: #332c1f;
+                border: 1px solid #594726;
+                color: #ffd68a;
+                border-radius: 10px;
+                padding: 9px 12px;
+                font-size: 13px;
+                margin-bottom: 14px;
+            }
+            .notice.error {
+                background: #4a2020;
+                border-color: #8a3535;
+                color: #ffb3b3;
+            }
+            .section-title {
+                font-size: 12px;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: #aaa;
+                margin: 16px 2px 8px;
+            }
+            .styles {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+            }
+            .style {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding: 10px;
+                border: 2px solid #404040;
+                border-radius: 12px;
+                background: #303030;
+                color: inherit;
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
+            }
+            .style[aria-checked="true"] {
+                border-color: #ff5a5f;
+            }
+            .style canvas {
+                width: 100%;
+                border-radius: 4px;
+            }
+            .name {
+                font-weight: 600;
+            }
+            .style[aria-checked="true"] .name {
+                color: #ff8589;
+            }
+            .hint {
+                font-size: 13px;
+                color: #aaa;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1 class="title">7-bit</h1>
+            <div class="status" role="status">
+                <span class="dot" id="dot"></span
+                ><span id="status">Loading…</span>
+            </div>
+        </div>
+        <div class="notice" id="notice" role="status" hidden></div>
+        <div id="editor" hidden>
+            <h2 class="section-title" id="styles-title">Digit style</h2>
+            <div
+                class="styles"
+                id="styles"
+                role="radiogroup"
+                aria-labelledby="styles-title"
+            ></div>
+        </div>
+        <script>
+            "use strict";
 
-      async function start() {
-        if (
-          typeof Pebble === "undefined" ||
-          typeof Pebble.sendMessage !== "function"
-        ) {
-          showFailure(
-            "Open this page from the settings of 7-bit in the Pebble app."
-          );
-          return;
-        }
-        Pebble.addEventListener("message", (event) => {
-          if (
-            event.target === "pkjs" &&
-            event.data &&
-            event.data.type === "state" &&
-            !saving
-          ) {
-            showState(event.data.state);
-          }
-        });
+            // previews: begin (tools/config_previews.py)
+            const PREVIEWS = [
+                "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", // mosaic
+                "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KTAAKTYAKTwAKUIAKUgAKU4ABQwBBRICBRgCBR4CBSQCBSoCBTACBTYCBTwCBUICBUgCCQwBCRIDCRgDCR4DCSQDCSoDCTADCTYDCTwDCUIDCUgDDQwBDRIDDRgDDR4DDSQDDSoDDTADDTYDDTwDDUIDDUgDEQwBERIDESQBESoDEUIBEUgDFQwBFRIDFSQBFSoDFUIBFUgDGQwBGRIDGSQBGSoDGUIBGUgDHQwBHRIDHRgCHR4CHSQDHSoDHTACHTYCHTwCHUIDHUgDIQwBIRIDIRgDIR4DISQDISoDITADITYDITwDIUIDIUgDJQwBJRIDJRgDJR4DJSQDJSoDJTADJTYDJTwDJUIDJUgDCQMKKAYDECwQAyAUAgMiLBADQCwQBzIoBgdQKAYbIBQCGzgUCGcJMAAJTgANMAANTgARGAARHgARMAARTgAVGAAVMAAVTgAZGAAZMAAZTgAdTgAhTgAlTgApEgApGAApHgApJAApKgApMAApNgApPAApQgApSAApTgAFDAEFEgIFGAIFHgIFJAIFKgIFQgEFSAIJDAEJEgMJGAMJHgMJJAMJKgMJQgEJSAMNDAENEgMNGAMNHgMNJAMNKgMNQgENSAMRDAEREgMRJAERKgMRQgERSAMVDAEVEgMVJAEVKgMVQgEVSAMZDAEZEgMZJAEZKgMZQgEZSAMdDAEdEgMdGAIdHgIdJAMdKgMdMAIdNgIdPAIdQgMdSAMhDAEhEgMhGAMhHgMhJAMhKgMhMAMhNgMhPAMhQgMhSAMlDAElEgMlGAMlHgMlJAMlKgMlMAMlNgMlPAMlQgMlSAM=", // extruded
+                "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", // packed
+                "MmALAloAZABvAHoAhQCQAKEAvQDZAPcACQEnAS4BNgFHAaIB/QEKAkQCewKQAt8CLgNDA48D2APpAy8EdQSKBNkEKwVEBZ8F9wUEBjgGbAaJBuoGSwdkB7wHAAEEBgYHCwsFBgAABQcGDgIGHw0eAAAFBxMJBQceFhkAAAUHCgoeCg8OBAAABQcOGhoOGhsOAAAIDTx+RvPby8vbezMGPjwAAQkMOAB8AG4ADgAMAB4AvwHzAOMA9wD+AJwBAAEJDI4BiwDbAGsALgAwABgA6ACsAbYBogHjAAAACQ3MAMwAzAD/Af8BZgBmAGYA/wD/AHcAMwAzAAEABw4ICB4/Kw8fPnhrPz4ICAAACQ18AP4A7wHHAccA/gD+AO8BxwHHAe8B/gB8AAIFAAECAwQCBgUGBwgJCgQCCC4VAh0VJQJCLhUbHRUlHh0+AAQpAB0YAQwbAQwmAQwwAQw7AR0kARUNARBHARAKAR0yAQQzAR8KASU3AQoKAQQdAQQTAQQ9ASUuASUlASUcASUTAQpHAQRHARlHAR9HASUKAQQKASVHAR4QPQAdHAAUDQEdOQEMMgEMGwEMJgEYCgEdIgEdLgEXRwEEHwEeCgEEKgEEMwEEEwElHAEEPQElEwElLAEKCgEfRwElNQEQRwEKRwEERwElCgElPgEECgElRwEDAggiFQJCLhUPHRUlExQKABEVARE3ARk3ARkuARBHARpHAREsAREhASBHAQpHARkkASVEARkbARkTAQoKAQRHAQQNARkKARIPDQERNQERKgERHgEWRwEZNwEfRwEZLgEKCgEZJQEZHAEPRwElRwEJRwEZEwEERAEEDQEZCgEFAgguFQIlLhUCOhUIAkIuFRsdFQgaHRkAED0ABToBDDIBHR4BDycBFSoBGwoBGyoBISoBJSUBFQoBJRwBDw0BJRMBCQ0BH0cBFkcBEEcBJUQBCkcBBDEBJQoBBCcBBAoBBEcBGglBABA+AAQ8AB0kAQwzAR0XARlHARcqAREnAQsnAQQxASUqASUcAR4KARQNAQ8KAQkNASUTASUKAR9HAQQKARBHAQpHAQRHAQQnASVHAQUCCC4VAiUuFQJCLhUbHRUIGzoVCBkdIgAbKgEdFgEdOwElNQElJAElPgElRwEbRwElGwElEgEVRwEVKgEPRwEUDQEPCgEPKgEfCgEKRAElCgEJDQEJKgEECgEEJwEERwEYHCoBEEcBHTsBHRgBFSoBGUcBJTYBH0cBJUcBHAoBFQoBJS0BDyoBDw0BC0QBCSoBJSUBJRwBCgoBJRMBBEQBBCcBBAoBJQoBBAIIFR0CJS4VGwgVHRs6FR0XKSQAECAABR8BHS0BHSABFicBJSoBJRUBHRQBJTQBHTsBECoBDBUBJT4BJUcBHUcBBBQBCioBBCoBHQoBJQoBBAoBDAoBFwQjAB0iAR0xAQwcARUnASUpASUeAR0VASU0ASU8ASUTARAqAR09AQoqAQQWASVHAR1HASUKAR0KAQwTAQwKAQQKAQQqAQUCCC4VAh0VCAIlLhUCQi4VGzoVCBofLgAQGQAhJwAMHgEdNgESCgELCgEbRwEWJwEQRwEQKgEEHgEhRwEKRwEaDQElQgEgDQElOQElMAEKKgEEEwEEKgElCgElJwEECgEERwEbCRgAEBgAHTYABBUAHScBDB4BEEcBHTwBGUcBC0QBH0cBCwoBFAoBGg0BFicBBCABHwoBECoBCioBJTMBJT4BJQoBBEQBBAoBJScBBCoBJUcBBgIILhUCHRUIAiUuFQI6FQgCQi4VGzoVCB4PJwAdPwANCgAEJAAMGwEMEQEMMQEUKgEdNAEMPAEYJwEfJwEEKgEEFAEENAEbRwEhRwElQgElOQElMAEQRwEEPQETCgEZDQElJwEKRwEfDQEECgEERwElDQEdHjIABDcADCMBDDIBDBUBDDwBHToBEyoBEkcBGCcBFAoBHicBBCcBBB0BJTwBCkcBBD0BGUcBGg0BHwoBCwoBJTABBBQBH0cBJUcBJScBBEcBBAoBJQ0BAwIILhUCHRUBGx0VOhEdGAEdIwEYCgElJgEdLwEfCgElGwEPCgElEwElNAEdOwEKDgElPgEEDgElRwElCgEdRwERJTIBHRkBHSYBJSYBJR0BHTMBJRMBHTwBHAoBFQoBJT4BDwoBCg4BJQoBJUcBHUcBBA4BBwIILhUCHRUIAiUuFQI6FQgCQi4VGx0VCBs6FQggHxEAIQoABCAAHSUBFioBEScBDB0BDDABDBUBHRkBDDsBHTYBHEcBFgoBEAoBJRwBBBQBJSwBFkcBJTUBJT4BCgoBJUcBJRMBJQoBBCoBEEcBBDQBBD0BCkcBBAoBBEcBIB0iABcKABYTAAgmARInARkqAR0wAQwxAR07AQw7AQwWAR0XARxHAR4KAQQ0ARAKAQQ9AQQeASU+ARZHASVHARBHAQQUAQoKAQpHASUtAQRHASUkASUcASUTASUKAQQKAQYCCC4VAh0VCAIlLhUCQi4VGx0VCBs6FQgdECIAHSUAHS8BHTwBDBcBHRgBDQoBEw0BGAoBHgoBFicBBB0BGEcBEEcBJS4BJT4BJSUBH0cBJRwBJUcBJRMBECoBCioBBBMBBCoBJQoBCkcBBAoBBEcBHR0+ABAZAAUVAR0jAQwfAR0XAR0zARYqAQpHARNEARQNARlHAR9HASUsASU1ARAqASU+ASVHARkKAQoKAR8KASUcASUTAQQgASUKAQoqAQQKAQREAQQqAQ==", // stacked
+            ];
+            // previews: end
 
-        try {
-          await phoneScriptReady();
-        } catch {
-          showFailure(
-            "The settings are only available while 7-bit is the watchface on your watch. Choose it there, then open them again."
-          );
-          return;
-        }
-        const state = await ask({ type: "load" });
-        if (state.error) {
-          showFailure(`Could not load the settings: ${state.error}`);
-        } else {
-          showState(state);
-        }
-      }
+            // Reds, white and grays as the display of the watch shows them, which is paler
+            // than their names say: the colors that `pebble screenshot` gives.
+            const BAND = "#e35462";
+            const BACKING = "#000000";
+            const WHITE = "#ffffff";
+            const SHADOW = "#545454";
 
-      start();
-    </script>
-  </body>
+            // The values match the Ink enum in src/characters.h.
+            const INK_SHADOW = 1;
+            const INK_OUTLINED = 2;
+
+            const PREVIEW_DIGITS = [2, 3];
+            // Canvas pixels for each pixel of the watch, so that they stay sharp.
+            const PREVIEW_SCALE = 4;
+
+            const READY_TIMEOUT_MS = 10000;
+
+            const $ = (id) => document.getElementById(id);
+
+            // The style that is chosen on the page, or null if none is.
+            let chosen = null;
+            // Counts the choices, to tell which one was the last.
+            let choices = 0;
+            // Whether the last choice is still on its way.
+            let saving = false;
+
+            function setStatus(kind, text) {
+                $("dot").className = `dot ${kind}`;
+                $("status").textContent = text;
+            }
+
+            function setNotice(kind, text) {
+                $("notice").className = `notice ${kind}`;
+                $("notice").textContent = text;
+                $("notice").hidden = !text;
+            }
+
+            // Draws digits the way src/main.c does. tools/make_digits.py describes the
+            // format of the data.
+            function drawPreview(canvas, base64) {
+                const data = Uint8Array.from(atob(base64), (char) =>
+                    char.charCodeAt(0)
+                );
+                const [slotWidth, slotHeight, glyphCount, setCount] = data;
+                const entry = (index) => {
+                    const at = 4 + index * 2;
+                    return data.subarray(data[at] | (data[at + 1] << 8));
+                };
+                const randomBelow = (count) =>
+                    Math.floor(Math.random() * count);
+
+                canvas.width =
+                    slotWidth * PREVIEW_DIGITS.length * PREVIEW_SCALE;
+                canvas.height = slotHeight * PREVIEW_SCALE;
+                const context = canvas.getContext("2d");
+                context.scale(PREVIEW_SCALE, PREVIEW_SCALE);
+                const fill = (color, x, y, width, height) => {
+                    context.fillStyle = color;
+                    context.fillRect(x, y, width, height);
+                };
+
+                // Calls draw with the place of each pixel of a glyph.
+                const eachPixel = (glyph, draw) => {
+                    const [left, top, width, height] = glyph;
+                    const rowBytes = (width + 7) >> 3;
+                    for (let y = 0; y < height; y++) {
+                        for (let x = 0; x < width; x++) {
+                            if (
+                                glyph[4 + y * rowBytes + (x >> 3)] &
+                                (1 << (x & 7))
+                            ) {
+                                draw(left + x, top + y);
+                            }
+                        }
+                    }
+                };
+
+                fill(BAND, 0, 0, slotWidth * PREVIEW_DIGITS.length, slotHeight);
+                PREVIEW_DIGITS.forEach((digit, slot) => {
+                    const origin = slot * slotWidth;
+                    const first = glyphCount + setCount + digit * 3;
+
+                    const backing = entry(first);
+                    for (let i = 0; i < backing[0]; i++) {
+                        const [x, y, width, height] = backing.subarray(
+                            1 + i * 4
+                        );
+                        fill(BACKING, origin + x, y, width, height);
+                    }
+
+                    const layout = entry(first + 1 + randomBelow(2));
+                    for (let i = 0; i < layout[0]; i++) {
+                        const [x, y, setIndex] = layout.subarray(1 + i * 3);
+                        const set = entry(glyphCount + setIndex);
+                        const glyph = entry(set[2 + randomBelow(set[1])]);
+                        if (set[0] === INK_OUTLINED) {
+                            eachPixel(glyph, (px, py) =>
+                                fill(
+                                    BACKING,
+                                    origin + x + px - 1,
+                                    y + py - 1,
+                                    3,
+                                    3
+                                )
+                            );
+                        }
+                        const color = set[0] === INK_SHADOW ? SHADOW : WHITE;
+                        eachPixel(glyph, (px, py) =>
+                            fill(color, origin + x + px, y + py, 1, 1)
+                        );
+                    }
+                });
+            }
+
+            function showChosen() {
+                [...$("styles").children].forEach((option, index) => {
+                    option.setAttribute(
+                        "aria-checked",
+                        String(index === chosen)
+                    );
+                });
+            }
+
+            function styleOption({ name, hint }, index) {
+                const option = document.createElement("button");
+                option.type = "button";
+                option.className = "style";
+                option.setAttribute("role", "radio");
+
+                const canvas = document.createElement("canvas");
+                drawPreview(canvas, PREVIEWS[index]);
+                const nameLine = document.createElement("span");
+                nameLine.className = "name";
+                nameLine.textContent = name;
+                const hintLine = document.createElement("span");
+                hintLine.className = "hint";
+                hintLine.textContent = hint;
+                option.append(canvas, nameLine, hintLine);
+
+                option.addEventListener("click", () => choose(index));
+                return option;
+            }
+
+            function showSynced() {
+                setStatus("live", "Synced");
+                setNotice("", "");
+            }
+
+            function showWaiting() {
+                setStatus("waiting", "Waiting for watch");
+                setNotice(
+                    "",
+                    "Your change is saved. The watch gets it when it is in reach again."
+                );
+            }
+
+            function showState(state) {
+                if (!$("styles").children.length) {
+                    $("styles").append(...state.styles.map(styleOption));
+                }
+                chosen = state.style;
+                showChosen();
+                $("editor").hidden = false;
+
+                if (state.live) {
+                    showSynced();
+                } else if (state.pending) {
+                    showWaiting();
+                } else {
+                    setStatus("waiting", "Not connected");
+                    setNotice(
+                        "",
+                        "Could not reach the watch. You can still choose a style: the watch gets it when it is in reach again."
+                    );
+                }
+            }
+
+            function showFailure(text) {
+                setStatus("", "Unavailable");
+                setNotice("error", text);
+            }
+
+            // Always gives an answer, with an error in it if there was none.
+            async function ask(message) {
+                try {
+                    return (
+                        (await Pebble.sendMessage("pkjs", message)) || {
+                            error: "no answer",
+                        }
+                    );
+                } catch (error) {
+                    return { error: String(error) };
+                }
+            }
+
+            // Saves a style as soon as it is chosen.
+            async function choose(style) {
+                const number = ++choices;
+                chosen = style;
+                showChosen();
+                saving = true;
+                setStatus("waiting", "Saving…");
+                const answer = await ask({ type: "save", style });
+                if (number !== choices) {
+                    // Another one was chosen in the meantime, and its answer is the one to show.
+                    return;
+                }
+                saving = false;
+                if (answer.error) {
+                    showFailure(`Could not save: ${answer.error}`);
+                } else if (answer.synced) {
+                    showSynced();
+                } else {
+                    showWaiting();
+                }
+            }
+
+            // Waits until the Pebble app has started the phone script. An event that came
+            // before this is given again to a listener that is added late.
+            function phoneScriptReady() {
+                return new Promise((resolve, reject) => {
+                    setTimeout(reject, READY_TIMEOUT_MS);
+                    Pebble.addEventListener("ready", (event) => {
+                        if (event.target === "pkjs") {
+                            resolve();
+                        }
+                    });
+                });
+            }
+
+            async function start() {
+                if (
+                    typeof Pebble === "undefined" ||
+                    typeof Pebble.sendMessage !== "function"
+                ) {
+                    showFailure(
+                        "Open this page from the settings of 7-bit in the Pebble app."
+                    );
+                    return;
+                }
+                Pebble.addEventListener("message", (event) => {
+                    if (
+                        event.target === "pkjs" &&
+                        event.data &&
+                        event.data.type === "state" &&
+                        !saving
+                    ) {
+                        showState(event.data.state);
+                    }
+                });
+
+                try {
+                    await phoneScriptReady();
+                } catch {
+                    showFailure(
+                        "The settings are only available while 7-bit is the watchface on your watch. Choose it there, then open them again."
+                    );
+                    return;
+                }
+                const state = await ask({ type: "load" });
+                if (state.error) {
+                    showFailure(`Could not load the settings: ${state.error}`);
+                } else {
+                    showState(state);
+                }
+            }
+
+            start();
+        </script>
+    </body>
 </html>

@@ -170,8 +170,6 @@
 
             const $ = (id) => document.getElementById(id);
 
-            // The style that is chosen on the page, or null if none is.
-            let chosen = null;
             // Counts the choices, to tell which one was the last.
             let choices = 0;
             // Whether the last choice is still on its way.
@@ -265,11 +263,12 @@
                 });
             }
 
-            function showChosen() {
+            // Marks the style that is chosen, or none if it is null.
+            function showChosen(style) {
                 [...$("styles").children].forEach((option, index) => {
                     option.setAttribute(
                         "aria-checked",
-                        String(index === chosen)
+                        String(index === style)
                     );
                 });
             }
@@ -311,8 +310,7 @@
                 if (!$("styles").children.length) {
                     $("styles").append(...state.styles.map(styleOption));
                 }
-                chosen = state.style;
-                showChosen();
+                showChosen(state.style);
                 $("editor").hidden = false;
 
                 if (state.live) {
@@ -349,8 +347,7 @@
             // Saves a style as soon as it is chosen.
             async function choose(style) {
                 const number = ++choices;
-                chosen = style;
-                showChosen();
+                showChosen(style);
                 saving = true;
                 setStatus("waiting", "Saving…");
                 const answer = await ask({ type: "save", style });

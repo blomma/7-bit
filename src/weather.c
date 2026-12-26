@@ -21,8 +21,8 @@
 typedef struct {
     int32_t received;
     int32_t condition;
-    char    temperature[8];
-    char    feels_like[8];
+    int16_t temperature;
+    int16_t feels_like;
     // The start of the first day of the forecast.
     int32_t forecast_start;
     int32_t forecast_days;
@@ -66,18 +66,15 @@ bool weather_receive(DictionaryIterator *iterator) {
     const Tuple *start       = dict_find(iterator, MESSAGE_KEY_FORECAST_START);
     const Tuple *forecast    = dict_find(iterator, MESSAGE_KEY_FORECAST);
     // A message without these has something else in it, such as the style.
-    if (!condition || !temperature || temperature->type != TUPLE_CSTRING ||
-        !feels_like || feels_like->type != TUPLE_CSTRING) {
+    if (!condition || !temperature || !feels_like) {
         return false;
     }
 
     // The message is gone after this function, so copy what is in it.
-    s_weather.condition = prv_condition(condition->value->int32);
-    s_weather.received  = (int32_t)time(NULL);
-    snprintf(s_weather.temperature, sizeof(s_weather.temperature), "%s",
-             temperature->value->cstring);
-    snprintf(s_weather.feels_like, sizeof(s_weather.feels_like), "%s",
-             feels_like->value->cstring);
+    s_weather.received    = (int32_t)time(NULL);
+    s_weather.condition   = prv_condition(condition->value->int32);
+    s_weather.temperature = (int16_t)temperature->value->int32;
+    s_weather.feels_like  = (int16_t)feels_like->value->int32;
 
     // Without a forecast the phone leaves out both of these.
     s_weather.forecast_days = 0;
@@ -91,7 +88,7 @@ bool weather_receive(DictionaryIterator *iterator) {
     persist_write_data(PERSIST_KEY_WEATHER, &s_weather, sizeof(s_weather));
 
     APP_LOG(APP_LOG_LEVEL_INFO,
-            "Weather: condition %d, temperature %s, feels like %s, %d days",
+            "Weather: condition %d, temperature %d, feels like %d, %d days",
             (int)s_weather.condition, s_weather.temperature,
             s_weather.feels_like, (int)s_weather.forecast_days);
     return true;
@@ -102,12 +99,12 @@ Condition weather_condition(time_t now) {
                                : CONDITION_UNKNOWN;
 }
 
-const char *weather_temperature(time_t now) {
-    return prv_is_current(now) ? s_weather.temperature : "";
+int16_t weather_temperature(time_t now) {
+    return prv_is_current(now) ? s_weather.temperature : DEGREES_UNKNOWN;
 }
 
-const char *weather_feels_like(time_t now) {
-    return prv_is_current(now) ? s_weather.feels_like : "";
+int16_t weather_feels_like(time_t now) {
+    return prv_is_current(now) ? s_weather.feels_like : DEGREES_UNKNOWN;
 }
 
 bool weather_day(time_t now, int index, Day *day) {

@@ -10,19 +10,20 @@ Pebble app bundles only the page itself, so the data has to be in it, between th
 watches, as the styles look alike on them.
 
 The order is that of the Style enum in src/main.c. This also checks that STYLES
-in src/pkjs/settings.js has the same order. page_format.py then formats the page.
+in src/pkjs/settings.js has the same order.
+
+Prettier then lays out the whole page by .prettierrc, as it does when the page is
+formatted by hand. Without this, a page that has been formatted would always look
+out of date to --check. This needs Node, for npm.
 """
 import base64
 import re
+import subprocess
 import sys
-from pathlib import Path
 
-from page_format import formatted
+from c_source import ROOT, enum_names, read_source
 
-ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "src" / "pkjs" / "config.html"
-SETTINGS = ROOT / "src" / "pkjs" / "settings.js"
-WATCH = ROOT / "src" / "main.c"
 DIGITS = ROOT / "resources" / "digits"
 
 BEGIN = "// previews: begin (tools/config_previews.py)\n"
@@ -31,15 +32,11 @@ END = "// previews: end\n"
 
 def style_names():
     """The names of the styles in lower case, by their value on the watch."""
-    values = re.findall(r"^    STYLE_(\w+)\s*= (\d+),", WATCH.read_text(), re.M)
-    names = [name.lower() for name, _ in sorted(values, key=lambda v: int(v[1]))]
-    assert [int(value) for _, value in values] == list(range(len(names)))
-
-    table = re.search(r"var STYLES = \[(.*?)\n\];", SETTINGS.read_text(), re.S)
+    names = enum_names("main.c", "STYLE")
+    table = re.search(r"var STYLES = \[(.*?)\n\];", read_source("pkjs/settings.js"), re.S)
     on_phone = [name.lower() for name in re.findall(r'name: "(\w+)"', table[1])]
-    if not names or on_phone != names:
-        sys.exit(f"The styles differ: {names} in {WATCH.name}, "
-                 f"{on_phone} in {SETTINGS.name}")
+    if on_phone != names:
+        sys.exit(f"The styles differ: {names} in main.c, {on_phone} in settings.js")
     return names
 
 
@@ -51,13 +48,24 @@ def previews():
     return "".join([*lines, "];\n"])
 
 
+def formatted(page):
+    """The page as Prettier lays it out, in the version that package.json names."""
+    result = subprocess.run(
+        ["npm", "run", "--silent", "prettier", "--", "--stdin-filepath", str(PAGE)],
+        cwd=ROOT, input=page, capture_output=True, encoding="utf-8",
+    )
+    if result.returncode != 0:
+        sys.exit(f"{PAGE}: Prettier failed\n{result.stderr}")
+    return result.stdout
+
+
 def main():
     page = PAGE.read_text()
     before, rest = page.split(BEGIN)
     _, after = rest.split(END)
-    updated = formatted(before + BEGIN + previews() + END + after, PAGE)
+    updated = formatted(before + BEGIN + previews() + END + after)
     # The page is formatted too, so that only a change to the content counts.
-    if updated == formatted(page, PAGE):
+    if updated == formatted(page):
         print("The previews are up to date")
     elif "--check" in sys.argv[1:]:
         sys.exit("The previews are out of date: run tools/config_previews.py")

@@ -8,7 +8,10 @@ describes, but without any digits. The slot in the header is the size of a cell,
 the room that one of the small characters takes. The sets come in the order of the
 SkySet enum in src/sky.c, which also decides where they go and in what color.
 """
-from make_digits import BDF, OUTLINED, ROOT, WHITE, Style, bounds, large_glyph, move
+from c_source import ROOT, text
+from make_digits import (
+    BDF, OUTLINED, WHITE, Style, bounds, large_glyph, move, write_data,
+)
 
 OUT = ROOT / "resources" / "sky"
 
@@ -20,8 +23,7 @@ SCREENS = {
 }
 
 SMALL_SETS = ["@%&#$8", "/", "\\", "|", "-", "*+x.", ".'+*"]
-# the same characters, in the same order, as TEMPERATURE in src/sky.c
-TEMPERATURE = "0123456789-°"
+TEMPERATURE = text("sky.c", "TEMPERATURE")
 
 
 def text_glyphs(chars, size, threshold=120):
@@ -42,11 +44,8 @@ def make_sky(screen):
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     for tags, screen in SCREENS.items():
-        path = OUT / f"sky{tags}.bin"
-        path.write_bytes(make_sky(screen))
-        print(f"{path.relative_to(ROOT)} {path.stat().st_size} bytes")
+        print(write_data(OUT / f"sky{tags}.bin", make_sky(screen)))
 
 
 if __name__ == "__main__":

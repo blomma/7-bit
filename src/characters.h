@@ -22,15 +22,13 @@ GSize characters_slot_size(const uint8_t *data);
 
 const uint8_t *characters_set(const uint8_t *data, int index);
 
-// The backing of a digit: how many rectangles it has, then those.
-const uint8_t *characters_backing(const uint8_t *data, int digit);
-
-// One of the layouts of a digit: how many characters it has, then those.
-#define LAYOUTS_PER_DIGIT 2
-const uint8_t *characters_layout(const uint8_t *data, int digit, int index);
-
 const uint8_t *characters_glyph(const uint8_t *data, const uint8_t *set,
                                 int index);
+
+// The glyph of a character, from a set that has one for each character of text,
+// in the same order. NULL if the character is not in text.
+const uint8_t *characters_find(const uint8_t *data, const uint8_t *set,
+                               const char *text, char character);
 
 // A random glyph of a set.
 const uint8_t *characters_pick(const uint8_t *data, const uint8_t *set,
@@ -38,6 +36,9 @@ const uint8_t *characters_pick(const uint8_t *data, const uint8_t *set,
 
 // The next random number. The state can not be zero.
 uint32_t characters_random(uint32_t *state);
+
+// How far the pixels of a glyph start from its origin, and the size of them.
+GRect characters_glyph_bounds(const uint8_t *glyph);
 
 // One row of a glyph, lowest bit on the left. Rows outside the glyph are empty.
 uint32_t characters_glyph_row(const uint8_t *glyph, int y);
@@ -55,3 +56,13 @@ void characters_draw_outline(GBitmap *frame, const uint8_t *glyph,
 
 void characters_draw_glyph_with_ink(GBitmap *frame, const uint8_t *glyph,
                                     GPoint origin, Ink ink);
+
+// Fills the shape of a digit, a little larger than its characters, with the
+// fill color of ctx. What shows around them is the outline of the digit. The
+// origin is where the top left of its slot goes.
+void characters_fill_backing(GContext *ctx, const uint8_t *data, int digit,
+                             GPoint origin);
+
+// Draws the characters of a digit, with a random pick for each of them.
+void characters_draw_digit(GBitmap *frame, const uint8_t *data, int digit,
+                           GPoint origin, uint32_t *random);

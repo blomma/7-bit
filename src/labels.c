@@ -9,7 +9,8 @@ typedef enum {
     SET_SUN,
 } LabelSet;
 
-// The same characters, in the same order, as TEXT in tools/make_labels.py.
+// The characters that have a glyph. tools/make_labels.py reads them from here,
+// so run it after a change.
 static const char TEXT[] = "0123456789-%:" DEGREE_SIGN "ADEFHILMNORSTUW";
 
 // The data of the file, NULL while it is not loaded.
@@ -21,10 +22,8 @@ static const uint8_t *prv_glyph(LabelSet set, int index) {
 
 // The glyph of a character, or NULL if it has none, as a space.
 static const uint8_t *prv_text_glyph(char character) {
-    // strchr() gives the place of the character in TEXT, or NULL. Taking away
-    // the start of TEXT leaves its number, which is that of its glyph too.
-    const char *found = strchr(TEXT, character);
-    return found ? prv_glyph(SET_TEXT, found - TEXT) : NULL;
+    return characters_find(s_data, characters_set(s_data, SET_TEXT), TEXT,
+                           character);
 }
 
 // How far it is from one character to the next. Narrow ones get more room.
@@ -32,7 +31,7 @@ static int prv_advance(const uint8_t *glyph) {
     if (!glyph) {
         return characters_slot_size(s_data).w;
     }
-    const int width = glyph[2];
+    const int width = characters_glyph_bounds(glyph).size.w;
     return width + (width < 6 ? 2 : 1);
 }
 

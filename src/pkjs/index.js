@@ -8,5 +8,12 @@ var weather = require("./weather");
 
 settings.listen();
 // "ready" comes once, when messages can be sent.
-Pebble.addEventListener("ready", weather.subscribe);
-Pebble.addEventListener("ready", astronomy.subscribe);
+Pebble.addEventListener("ready", function () {
+    // An older Pebble app has no plugins.
+    if (typeof Pebble.subscribeToSource !== "function") {
+        console.log("This Pebble app has no plugins, so there is no weather");
+        return;
+    }
+    weather.subscribe();
+    astronomy.subscribe();
+});

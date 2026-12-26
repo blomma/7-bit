@@ -8,15 +8,18 @@ digits. The slot in the header is the width of a space and the height of the tex
 The sets come in the order of the LabelSet enum in src/labels.c, and nothing is picked at
 random from them: each glyph has its own place.
 """
-from make_digits import ROOT, WHITE, Style, bounds
+import re
+import sys
+
+from c_source import ROOT, enum_names, read_source, size, text
+from make_digits import WHITE, Style, bounds, write_data
 from make_sky import text_glyphs
 
 OUT = ROOT / "resources" / "labels.bin"
 TEXT_SIZE = 15
 SPACE = 4
 
-# the same characters, in the same order, as TEXT in src/labels.c
-TEXT = "0123456789-%:°ADEFHILMNORSTUW"
+TEXT = text("labels.c", "TEXT")
 
 CLOUD = """
 .....####......
@@ -28,14 +31,9 @@ CLOUD = """
 .#############.
 """
 
-# the sizes that src/labels.h gives the icons
-CONDITION_SIZE = (15, 13)
-SUN_SIZE = (11, 10)
-
-# in the order of the Condition enum in src/weather.h
-CONDITIONS = [
-    # unknown
-    """
+# an icon for each value of the Condition enum in src/weather.h
+CONDITIONS = {
+    "unknown": """
     .....#####.....
     ....##...##....
     .........##....
@@ -46,8 +44,7 @@ CONDITIONS = [
     .......##......
     .......##......
     """,
-    # sun
-    """
+    "sun": """
     .......#.......
     ..#....#....#..
     ...#.......#...
@@ -62,8 +59,7 @@ CONDITIONS = [
     ..#....#....#..
     .......#.......
     """,
-    # partly cloudy
-    """
+    "partly_cloudy": """
     ..........#....
     ......#.......#
     ........####...
@@ -76,47 +72,42 @@ CONDITIONS = [
     #############..
     .###########...
     """,
-    # cloudy, a little lower than with rain under it
-    "." * 15 + "\n" + "." * 15 + "\n" + CLOUD,
-    # light rain
-    CLOUD + """
+    # a little lower than with rain under it
+    "cloudy": "." * 15 + "\n" + "." * 15 + "\n" + CLOUD,
+    "light_rain": CLOUD + """
     ...............
     ....#.....#....
     ...#.....#.....
     ..#.....#......
     """,
-    # heavy rain
-    CLOUD + """
+    "heavy_rain": CLOUD + """
     ...............
     ...#..#..#..#..
     ..#..#..#..#...
     .#..#..#..#....
     #..#..#..#.....
     """,
-    # light snow
-    CLOUD + """
+    "light_snow": CLOUD + """
     ...............
     ...#.......#...
     ..###.....###..
     ...#.......#...
     """,
-    # heavy snow
-    CLOUD + """
+    "heavy_snow": CLOUD + """
     ...............
     .#.....#.....#.
     ###.#.###.#.###
     .#.###.#.###.#.
     ....#.....#....
     """,
-    # rain and snow
-    CLOUD + """
+    "rain_and_snow": CLOUD + """
     ...............
     ....#......#...
     ...#......###..
     ..#........#...
     .#.............
     """,
-]
+}
 
 SUNRISE = """
 .....#.....
@@ -144,14 +135,26 @@ SUNSET = """
 """
 
 
-def drawing(text, size):
-    rows = [line.strip() for line in text.split("\n") if line.strip()]
+def drawing(picture, size):
+    rows = [line.strip() for line in picture.split("\n") if line.strip()]
     assert {len(row) for row in rows} == {size[0]}, "a row has the wrong length"
     assert len(rows) <= size[1], "there are too many rows"
     return {
         (x, y) for y, row in enumerate(rows) for x, char in enumerate(row)
         if char == "#"
     }
+
+
+def condition_names():
+    """The names of the conditions, by their value on the watch and the phone."""
+    names = enum_names("weather.h", "CONDITION")
+    table = re.search(r"var CONDITIONS = {(.*?)};", read_source("pkjs/weather.js"), re.S)
+    on_phone = re.findall(r"(\w+): (\d+),", table[1])
+    if on_phone != [(name, str(value)) for value, name in enumerate(names)]:
+        sys.exit(f"The conditions differ: {names} in weather.h, {on_phone} in weather.js")
+    if set(names) != set(CONDITIONS):
+        sys.exit(f"The conditions differ: {names} in weather.h, {[*CONDITIONS]} here")
+    return names
 
 
 def main():
@@ -162,10 +165,13 @@ def main():
     height = max(top + h for _, top, _, h in map(bounds, glyphs))
     style = Style((SPACE, height))
     style.add_set(WHITE, glyphs)
-    style.add_set(WHITE, [drawing(text, CONDITION_SIZE) for text in CONDITIONS])
-    style.add_set(WHITE, [drawing(text, SUN_SIZE) for text in (SUNRISE, SUNSET)])
-    OUT.write_bytes(style.pack())
-    print(f"{OUT.relative_to(ROOT)} {OUT.stat().st_size} bytes")
+    condition_size = size("labels.h", "LABELS_CONDITION_SIZE")
+    style.add_set(
+        WHITE, [drawing(CONDITIONS[name], condition_size) for name in condition_names()]
+    )
+    sun_size = size("labels.h", "LABELS_SUN_SIZE")
+    style.add_set(WHITE, [drawing(icon, sun_size) for icon in (SUNRISE, SUNSET)])
+    print(write_data(OUT, style.pack()))
 
 
 if __name__ == "__main__":

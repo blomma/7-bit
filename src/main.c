@@ -1,6 +1,6 @@
 // The watchface itself. Start reading here. The other files:
 //
-//   characters.c  reads the character data and draws single characters
+//   characters.c  reads the character data, and draws characters and digits
 //   labels.c      the small text and icons
 //   sky.c         everything above the band
 //   forecast.c    everything below the band
@@ -138,59 +138,24 @@ static void prv_draw_shadow(GBitmap *frame, int start, int step, int height) {
     }
 }
 
-// Fills the shape of a digit, a little larger than its characters. What shows
-// around them is the outline of the digit.
-static void prv_fill_backing(GContext *ctx, int digit, GPoint origin) {
-    // The first byte is the number of rectangles. Then come four bytes for
-    // each: x, y, width and height. "rect += 4" goes on to the next one.
-    const uint8_t *backing = characters_backing(s_data, digit);
-    const int      count   = backing[0];
-    const uint8_t *rect    = backing + 1;
-
-    for (int i = 0; i < count; i++, rect += 4) {
-        // GRect is x, y, width, height. The data counts from the corner of the
-        // slot, and origin is where that corner is on the display. The last two
-        // values are for rounded corners, which we do not want.
-        graphics_fill_rect(
-            ctx,
-            GRect(origin.x + rect[0], origin.y + rect[1], rect[2], rect[3]), 0,
-            GCornerNone);
+// Takes the frame buffer: the picture in memory, with a byte for each pixel.
+// Having it lets us set the pixels ourselves. The graphics_ functions do
+// nothing until it is released again. NULL if Pebble does not give it.
+static GBitmap *prv_capture_frame(GContext *ctx) {
+    GBitmap *frame = graphics_capture_frame_buffer(ctx);
+    if (!frame) {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Could not get the frame buffer");
     }
-}
-
-// Draws one of the layouts of a digit, with a random pick for each character.
-static void prv_draw_digit(GBitmap *frame, int digit, GPoint origin,
-                           uint32_t *random) {
-    // As above, but with three bytes for each character: x, y and the number of
-    // the set to pick from. "random" is a pointer, so that each pick changes
-    // the number of the caller and the next pick is another one.
-    const int      choice = characters_random(random) % LAYOUTS_PER_DIGIT;
-    const uint8_t *layout = characters_layout(s_data, digit, choice);
-    const int      count  = layout[0];
-    const uint8_t *entry  = layout + 1;
-
-    for (int i = 0; i < count; i++, entry += 3) {
-        // Pick one character from the set and draw it at its place in the slot.
-        // set[0] says how: white, gray, or white with an outline.
-        const uint8_t *set = characters_set(s_data, entry[2]);
-        characters_draw_glyph_with_ink(
-            frame, characters_pick(s_data, set, random),
-            GPoint(origin.x + entry[0], origin.y + entry[1]), (Ink)set[0]);
-    }
+    return frame;
 }
 
 // Draws the weather in what the band leaves free above it.
 static void prv_draw_sky(GContext *ctx, GRect area, time_t now) {
-    // The frame buffer is the picture in memory, with a byte for each pixel.
-    // Having it lets us set the pixels ourselves. The graphics_ functions do
-    // nothing until it is released again.
-    GBitmap *frame = graphics_capture_frame_buffer(ctx);
-    if (!frame) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Could not get the frame buffer");
-        return;
+    GBitmap *frame = prv_capture_frame(ctx);
+    if (frame) {
+        sky_draw(frame, area, now, s_seed);
+        graphics_release_frame_buffer(ctx, frame);
     }
-    sky_draw(frame, area, now, s_seed);
-    graphics_release_frame_buffer(ctx, frame);
 }
 
 // Draws the whole watchface. What comes later covers what came before. "ctx" is
@@ -238,13 +203,13 @@ static void prv_time_layer_update(Layer *layer, GContext *ctx) {
     // fill color stays black until it is set again.
     graphics_context_set_fill_color(ctx, GColorBlack);
     for (int i = 0; i < TIME_DIGITS; i++) {
-        prv_fill_backing(ctx, s_digits[i], GPoint(left + i * slot.w, top));
+        characters_fill_backing(ctx, s_data, s_digits[i],
+                                GPoint(left + i * slot.w, top));
     }
 
     // From here on we set the pixels ourselves, which takes the frame buffer.
-    GBitmap *frame = graphics_capture_frame_buffer(ctx);
+    GBitmap *frame = prv_capture_frame(ctx);
     if (!frame) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Could not get the frame buffer");
         return;
     }
 
@@ -261,8 +226,8 @@ static void prv_time_layer_update(Layer *layer, GContext *ctx) {
     // 6. The characters of the digits, on top of their black shapes.
     uint32_t random = s_seed;
     for (int i = 0; i < TIME_DIGITS; i++) {
-        prv_draw_digit(frame, s_digits[i], GPoint(left + i * slot.w, top),
-                       &random);
+        characters_draw_digit(frame, s_data, s_digits[i],
+                              GPoint(left + i * slot.w, top), &random);
     }
 
     // Give the frame buffer back, so that Pebble can use it again.
@@ -270,23 +235,20 @@ static void prv_time_layer_update(Layer *layer, GContext *ctx) {
 }
 
 // Takes the time apart into the four digits, and asks for a new picture.
-static void prv_update_time(const struct tm *time) {
-    int hour = time->tm_hour;
+static void prv_update_time(const struct tm *local) {
+    int hour = local->tm_hour;
     if (!clock_is_24h_style()) {
         // 13 becomes 1, and both 0 and 12 become 12.
         hour = hour % 12 ? hour % 12 : 12;
     }
     s_digits[0] = hour / 10;
     s_digits[1] = hour % 10;
-    s_digits[2] = time->tm_min / 10;
-    s_digits[3] = time->tm_min % 10;
+    s_digits[2] = local->tm_min / 10;
+    s_digits[3] = local->tm_min % 10;
 
     // Spread the minute over all the bits. The generator can not start from
     // zero.
-    s_seed = ((uint32_t)time_start_of_today() / SECONDS_PER_MINUTE +
-              time->tm_hour * MINUTES_PER_HOUR + time->tm_min) *
-                 2654435761u |
-             1;
+    s_seed = (uint32_t)time(NULL) / SECONDS_PER_MINUTE * 2654435761u | 1;
     layer_mark_dirty(s_time_layer);
 }
 

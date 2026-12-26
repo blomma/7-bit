@@ -18,7 +18,9 @@
 //   a & b            the bits that are in both, so "a & 1" is the lowest bit
 //   a ^ b            the bits that are in only one of them
 
-// The backing, then the layouts.
+// A digit can be drawn in a few ways, its layouts. Its entries are the backing,
+// then the layouts.
+#define LAYOUTS_PER_DIGIT 2
 #define ENTRIES_PER_DIGIT (1 + LAYOUTS_PER_DIGIT)
 
 // Copies a file from the resources into memory. malloc() finds room for it, and
@@ -59,17 +61,18 @@ static const uint8_t *prv_digit_entry(const uint8_t *data, int digit,
     return characters_set(data, set_count + digit * ENTRIES_PER_DIGIT + entry);
 }
 
-const uint8_t *characters_backing(const uint8_t *data, int digit) {
-    return prv_digit_entry(data, digit, 0);
-}
-
-const uint8_t *characters_layout(const uint8_t *data, int digit, int index) {
-    return prv_digit_entry(data, digit, 1 + index);
-}
-
 const uint8_t *characters_glyph(const uint8_t *data, const uint8_t *set,
                                 int index) {
     return prv_entry(data, set[2 + index]);
+}
+
+const uint8_t *characters_find(const uint8_t *data, const uint8_t *set,
+                               const char *text, char character) {
+    // strchr() gives the place of the character in the text, or NULL. Taking
+    // away the start of the text leaves its number, which is that of its glyph
+    // too.
+    const char *found = strchr(text, character);
+    return found ? characters_glyph(data, set, found - text) : NULL;
 }
 
 const uint8_t *characters_pick(const uint8_t *data, const uint8_t *set,
@@ -84,6 +87,10 @@ uint32_t characters_random(uint32_t *state) {
     *state ^= *state >> 17;
     *state ^= *state << 5;
     return *state;
+}
+
+GRect characters_glyph_bounds(const uint8_t *glyph) {
+    return GRect(glyph[0], glyph[1], glyph[2], glyph[3]);
 }
 
 uint32_t characters_glyph_row(const uint8_t *glyph, int y) {
@@ -154,4 +161,43 @@ void characters_draw_glyph_with_ink(GBitmap *frame, const uint8_t *glyph,
     }
     characters_draw_glyph(frame, glyph, origin,
                           ink == INK_SHADOW ? GColorDarkGray : GColorWhite);
+}
+
+void characters_fill_backing(GContext *ctx, const uint8_t *data, int digit,
+                             GPoint origin) {
+    // The first byte is the number of rectangles. Then come four bytes for
+    // each: x, y, width and height. "rect += 4" goes on to the next one.
+    const uint8_t *backing = prv_digit_entry(data, digit, 0);
+    const int      count   = backing[0];
+    const uint8_t *rect    = backing + 1;
+
+    for (int i = 0; i < count; i++, rect += 4) {
+        // GRect is x, y, width, height. The data counts from the corner of the
+        // slot, and origin is where that corner is on the display. The last two
+        // values are for rounded corners, which we do not want.
+        graphics_fill_rect(
+            ctx,
+            GRect(origin.x + rect[0], origin.y + rect[1], rect[2], rect[3]), 0,
+            GCornerNone);
+    }
+}
+
+void characters_draw_digit(GBitmap *frame, const uint8_t *data, int digit,
+                           GPoint origin, uint32_t *random) {
+    // As above, but with three bytes for each character: x, y and the number of
+    // the set to pick from. "random" is a pointer, so that each pick changes
+    // the number of the caller and the next pick is another one.
+    const int      choice = characters_random(random) % LAYOUTS_PER_DIGIT;
+    const uint8_t *layout = prv_digit_entry(data, digit, 1 + choice);
+    const int      count  = layout[0];
+    const uint8_t *entry  = layout + 1;
+
+    for (int i = 0; i < count; i++, entry += 3) {
+        // Pick one character from the set and draw it at its place in the slot.
+        // set[0] says how: white, gray, or white with an outline.
+        const uint8_t *set = characters_set(data, entry[2]);
+        characters_draw_glyph_with_ink(
+            frame, characters_pick(data, set, random),
+            GPoint(origin.x + entry[0], origin.y + entry[1]), (Ink)set[0]);
+    }
 }

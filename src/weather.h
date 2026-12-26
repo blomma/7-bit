@@ -2,7 +2,8 @@
 
 #include <pebble.h>
 
-// The values match CONDITIONS in src/pkjs/weather.js.
+// The values match CONDITIONS in src/pkjs/weather.js. tools/make_labels.py
+// checks that, and has an icon for each.
 typedef enum {
     CONDITION_UNKNOWN       = 0,
     CONDITION_SUN           = 1,
@@ -25,13 +26,14 @@ bool weather_receive(DictionaryIterator *iterator);
 // CONDITION_UNKNOWN if the phone has not sent any weather for a while.
 Condition weather_condition(time_t now);
 
-// Whole degrees, such as "-4", without a unit. Empty if it is not known.
-const char *weather_temperature(time_t now);
+#define DEGREES_UNKNOWN INT16_MAX
+
+// The temperature in whole degrees, or DEGREES_UNKNOWN.
+int16_t weather_temperature(time_t now);
 
 // What the temperature feels like, in the same way.
-const char *weather_feels_like(time_t now);
+int16_t weather_feels_like(time_t now);
 
-#define DEGREES_UNKNOWN INT16_MAX
 #define RAIN_UNKNOWN UINT8_MAX
 
 typedef struct {

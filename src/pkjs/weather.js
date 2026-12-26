@@ -119,8 +119,8 @@ function toMessage(properties) {
     var feelsLike = read(properties, "feels_like", "numericValue", "value");
     var message = {
         CONDITION: CONDITIONS[code] || CONDITIONS.unknown,
-        TEMPERATURE: String(round(degrees, "")),
-        FEELS_LIKE: String(round(feelsLike, "")),
+        TEMPERATURE: round(degrees, DEGREES_UNKNOWN),
+        FEELS_LIKE: round(feelsLike, DEGREES_UNKNOWN),
     };
     var today = findToday(properties);
     var forecast = today === null ? [] : toForecast(properties, today);
@@ -132,11 +132,6 @@ function toMessage(properties) {
 }
 
 function subscribe() {
-    // An older Pebble app has no plugins.
-    if (typeof Pebble.subscribeToSource !== "function") {
-        console.log("This Pebble app has no plugins, so there is no weather");
-        return;
-    }
     Pebble.subscribeToSource({
         category: "weather",
         item: "location",

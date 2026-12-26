@@ -20,8 +20,6 @@ var newMoon = 0;
 // The place that the weather is for: its id, and its sunrise and sunset. It is
 // null without any weather.
 var weather = null;
-// What the watch would show of the last message that was sent.
-var shown = null;
 
 // Whole seconds since 1970. It is 0 if the property is missing: in polar night,
 // for one, there is no sunrise.
@@ -85,17 +83,11 @@ function toShown(message) {
     return times.concat(message.SOUTHERN, "NEW_MOON" in message).join();
 }
 
-// The plugin answers every few minutes, mostly with the same. To save the
-// batteries the watch only hears at once about a change that it would show.
+// The plugin answers every few minutes, each time with a new moon that is a few
+// seconds off. The watch only hears at once about a change that it would show.
 function update() {
     var message = toMessage();
-    var next = message && toShown(message);
-    if (next === shown) {
-        sender.replace(message);
-    } else {
-        shown = next;
-        sender.send(message);
-    }
+    sender.send(message, message && toShown(message));
 }
 
 // src/pkjs/weather.js calls this with each new weather, or with null if there
@@ -147,10 +139,6 @@ function read(item, properties, onData) {
 }
 
 function subscribe() {
-    // An older Pebble app has no plugins. src/pkjs/weather.js logs that.
-    if (typeof Pebble.subscribeToSource !== "function") {
-        return;
-    }
     read("sun", SUN_TIMES.concat("hemisphere"), onSun);
     read("moon", ["phase"], onMoon);
 }

@@ -47,7 +47,8 @@ typedef enum {
     SET_TEMPERATURE,
 } SkySet;
 
-// The same characters, in the same order, as TEMPERATURE in tools/make_sky.py.
+// The characters that have a glyph. tools/make_sky.py reads them from here, so
+// run it after a change.
 static const char TEMPERATURE[] = "0123456789-" DEGREE_SIGN;
 
 // A circle, with what is below the bottom cut off.
@@ -84,7 +85,7 @@ typedef struct {
 typedef struct {
     Side lit;
     Side shaded;
-    // Which side a point of the shape is on.
+    // Whether a point of the shape is on the lit side. NULL if all of it is.
     bool (*is_lit)(const Shape *shape, int x, int y, const void *context);
     // Whether the character in a cell catches the light. NULL if none does.
     bool (*is_glint)(const Shape *shape, int column, int row,
@@ -222,8 +223,9 @@ static Shape prv_disc(GPoint center, int radius) {
 
 static const Side *prv_side(const Shape *shape, const Look *look, int x,
                             int y) {
-    return look->is_lit(shape, x, y, look->context) ? &look->lit
-                                                    : &look->shaded;
+    const bool is_lit =
+        !look->is_lit || look->is_lit(shape, x, y, look->context);
+    return is_lit ? &look->lit : &look->shaded;
 }
 
 // Fills a shape with characters, which are cut off at its edge. It gets a black
@@ -264,11 +266,12 @@ static void prv_draw_shape(GBitmap *frame, const Shape *shape, const Look *look,
             characters_pick(s_data, prv_set(SET_DENSE), random);
         const bool is_glint =
             look->is_glint && look->is_glint(shape, column, row, look->context);
-        const int left = bounds.origin.x + column * cell.w + glyph[0];
-        const int top  = bounds.origin.y + row * cell.h + glyph[1];
+        const GRect drawn = characters_glyph_bounds(glyph);
+        const int   left  = bounds.origin.x + column * cell.w + drawn.origin.x;
+        const int   top   = bounds.origin.y + row * cell.h + drawn.origin.y;
         // Like characters_draw_glyph(), but each pixel gets the color of the
         // side that it is on, and those outside the shape are left out.
-        for (int glyph_row = 0; glyph_row < glyph[3]; glyph_row++) {
+        for (int glyph_row = 0; glyph_row < drawn.size.h; glyph_row++) {
             const int                y      = top + glyph_row;
             const GBitmapDataRowInfo pixels = characters_frame_row(frame, y);
             uint32_t bits = characters_glyph_row(glyph, glyph_row);
@@ -291,11 +294,6 @@ static int prv_square_root(int value) {
         root++;
     }
     return root;
-}
-
-static bool prv_is_sun_lit(const Shape *shape, int x, int y,
-                           const void *context) {
-    return true;
 }
 
 // How far ahead of the light a character of the moon can catch it, or behind.
@@ -373,8 +371,7 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
     // of the characters.
     const Shape sun  = prv_disc(center, radius);
     const Look  look = {
-        .lit    = {.paper = GColorWhite, .ink = GColorSunsetOrange},
-        .is_lit = prv_is_sun_lit,
+        .lit = {.paper = GColorWhite, .ink = GColorSunsetOrange},
     };
     prv_draw_shape(frame, &sun, &look, random);
 
@@ -393,9 +390,10 @@ static void prv_draw_sun(GBitmap *frame, GPoint center, int radius,
                    center.y - distance * cos_lookup(angle) / TRIG_MAX_RATIO);
         // A glyph is placed by its top left. Going back by half of its size
         // puts its middle there instead.
+        const GRect ray = characters_glyph_bounds(glyph);
         characters_draw_glyph(frame, glyph,
-                              GPoint(middle.x - glyph[0] - glyph[2] / 2,
-                                     middle.y - glyph[1] - glyph[3] / 2),
+                              GPoint(middle.x - ray.origin.x - ray.size.w / 2,
+                                     middle.y - ray.origin.y - ray.size.h / 2),
                               GColorWhite);
     }
 }
@@ -557,12 +555,10 @@ static void prv_scatter(GBitmap *frame, GRect area, SkySet set, int share,
     }
 }
 
-// The glyph of a character of the temperature, or NULL if it has none.
+// The glyph of a character of the temperature: a digit, "-" or DEGREE_SIGN.
 static const uint8_t *prv_temperature_glyph(char character) {
-    const char *found = strchr(TEMPERATURE, character);
-    return found ? characters_glyph(s_data, prv_set(SET_TEMPERATURE),
-                                    found - TEMPERATURE)
-                 : NULL;
+    return characters_find(s_data, prv_set(SET_TEMPERATURE), TEMPERATURE,
+                           character);
 }
 
 // Draws the degrees, and below them what they feel like if that is known, with
@@ -571,32 +567,30 @@ static const uint8_t *prv_temperature_glyph(char character) {
 // take up most of the room, as next to Quick View on a round display. Its text
 // is the wider one, and starts no further left than left.
 static void prv_draw_temperature(GBitmap *frame, GPoint center, int left,
-                                 int room, const char *temperature,
-                                 const char *feels_like) {
+                                 int room, int16_t temperature,
+                                 int16_t feels_like) {
+    // The degrees as text, such as "-4".
+    char digits[8];
+    snprintf(digits, sizeof(digits), "%d", temperature);
+
     // Measure the digits, to be able to center them.
     const int gap    = 2;
     int       width  = -gap;
     int       height = 0;
-    for (const char *c = temperature; *c; c++) {
-        const uint8_t *glyph = prv_temperature_glyph(*c);
-        if (!glyph) {
-            APP_LOG(APP_LOG_LEVEL_ERROR, "Bad temperature %s", temperature);
-            return;
-        }
-        width += glyph[2] + gap;
-        height = prv_max(height, glyph[1] + glyph[3]);
-    }
-    if (height == 0) {
-        return;
+    for (const char *c = digits; *c; c++) {
+        const GRect glyph = characters_glyph_bounds(prv_temperature_glyph(*c));
+        width += glyph.size.w + gap;
+        height = prv_max(height, glyph.origin.y + glyph.size.h);
     }
 
     // The small text goes below the digits, if there is room for it. The center
     // moves up a little, so that the two together are in the middle.
     char text[16];
-    snprintf(text, sizeof(text), "FEELS %s" DEGREE_SIGN, feels_like);
+    snprintf(text, sizeof(text), "FEELS %d" DEGREE_SIGN, feels_like);
     const GSize size     = labels_text_size(text);
     const int   line_gap = 3;
-    if (feels_like[0] != '\0' && height + line_gap + size.h <= room * 2 / 3) {
+    if (feels_like != DEGREES_UNKNOWN &&
+        height + line_gap + size.h <= room * 2 / 3) {
         center.y -= (size.h + line_gap) / 2;
         labels_draw_text(frame, text,
                          GPoint(prv_max(left, center.x - size.w / 2),
@@ -606,10 +600,10 @@ static void prv_draw_temperature(GBitmap *frame, GPoint center, int left,
 
     // The digits, from left to right, and then the degree sign.
     GPoint origin = GPoint(center.x - width / 2, center.y - height / 2);
-    for (const char *c = temperature; *c; c++) {
+    for (const char *c = digits; *c; c++) {
         const uint8_t *glyph = prv_temperature_glyph(*c);
         characters_draw_glyph_with_ink(frame, glyph, origin, INK_OUTLINED);
-        origin.x += glyph[2] + gap;
+        origin.x += characters_glyph_bounds(glyph).size.w + gap;
     }
     characters_draw_glyph_with_ink(frame, prv_temperature_glyph(DEGREE_SIGN[0]),
                                    origin, INK_OUTLINED);
@@ -682,7 +676,7 @@ void sky_draw(GBitmap *frame, GRect area, time_t now, uint32_t seed) {
     // Collect all that decides how the sky looks.
     const Condition condition   = weather_condition(now);
     const Scene    *scene       = &SCENES[condition];
-    const char     *temperature = weather_temperature(now);
+    const int16_t   temperature = weather_temperature(now);
     const bool      is_night    = astronomy_is_night(now);
     const int32_t   moon_angle  = astronomy_moon_angle(now);
     const int32_t   motion      = s_motion;
@@ -712,7 +706,7 @@ void sky_draw(GBitmap *frame, GRect area, time_t now, uint32_t seed) {
     // The sun or the moon, with the temperature to the right of it.
     // Without a temperature it goes in the middle. The numbers are in units: 38
     // to the left, 34 down.
-    const bool   has_temperature = temperature[0] != '\0';
+    const bool   has_temperature = temperature != DEGREES_UNKNOWN;
     const GPoint body =
         GPoint(middle - (has_temperature ? 38 * size / UNITS : 0),
                area.origin.y + 34 * size / UNITS);
@@ -744,7 +738,9 @@ void sky_draw(GBitmap *frame, GRect area, time_t now, uint32_t seed) {
     }
 
     // Last, so that it is in front of everything.
-    prv_draw_temperature(frame, GPoint(middle + 34 * size / UNITS, body.y),
-                         middle + 8 * size / UNITS, size, temperature,
-                         weather_feels_like(now));
+    if (has_temperature) {
+        prv_draw_temperature(frame, GPoint(middle + 34 * size / UNITS, body.y),
+                             middle + 8 * size / UNITS, size, temperature,
+                             weather_feels_like(now));
+    }
 }

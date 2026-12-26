@@ -28,11 +28,11 @@ import random
 import struct
 from functools import cache
 from multiprocessing import Pool
-from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parent.parent
+from c_source import ROOT
+
 FONTS = ROOT / "tools" / "fonts"
 OUT = ROOT / "resources" / "digits"
 
@@ -67,6 +67,13 @@ SEGMENTS = {
 }
 
 
+def write_data(path, data):
+    """Writes a file and returns a line that says so."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return f"{path.relative_to(ROOT)} {len(data)} bytes"
+
+
 def load_bdf(name):
     """Returns (cell width, cell height, {character: set of pixels})."""
     glyphs, code = {}, None
@@ -79,7 +86,7 @@ def load_bdf(name):
             code = int(rest[0])
         elif key == "BBX":
             w, h, left, base = map(int, rest)
-        elif key == "BITMAP" and (32 <= code < 127 or code == ord("°")):
+        elif key == "BITMAP" and 32 <= code < 127:
             pixels = set()
             for row in range(h):
                 text = next(lines).strip()
@@ -106,6 +113,11 @@ def large_glyph(char, size, threshold=120):
     }
 
 
+def box(x, y, width, height):
+    """The pixels of a rectangle."""
+    return ((x + i, y + j) for i in range(width) for j in range(height))
+
+
 def move(pixels, dx, dy):
     return {(x + dx, y + dy) for x, y in pixels}
 
@@ -118,9 +130,9 @@ def bounds(pixels):
 
 
 def grow(pixels, gap=1):
+    side = 2 * gap + 1
     return {
-        (x + i, y + j) for x, y in pixels
-        for i in range(-gap, gap + 1) for j in range(-gap, gap + 1)
+        point for x, y in pixels for point in box(x - gap, y - gap, side, side)
     }
 
 
@@ -129,9 +141,7 @@ def shape(digit, w, h, sx, sy):
     units, middle = set(), (h - sy) // 2
 
     def fill(x0, y0, width, height):
-        units.update(
-            (x, y) for x in range(x0, x0 + width) for y in range(y0, y0 + height)
-        )
+        units.update(box(x0, y0, width, height))
 
     if digit == "1":
         stem = (w - sx + 1) // 2
@@ -156,20 +166,16 @@ class Style:
 
     def __init__(self, slot):
         self.slot = slot
-        self.glyphs, self.sets = [], []
+        # each with its number, which is how many there were before it
+        self.glyphs, self.sets = {}, {}
         self.digits = []
 
     def add_glyph(self, pixels):
-        glyph = frozenset(pixels)
-        if glyph not in self.glyphs:
-            self.glyphs.append(glyph)
-        return self.glyphs.index(glyph)
+        return self.glyphs.setdefault(frozenset(pixels), len(self.glyphs))
 
     def add_set(self, ink, pixel_sets):
         entry = (ink, tuple(self.add_glyph(pixels) for pixels in pixel_sets))
-        if entry not in self.sets:
-            self.sets.append(entry)
-        return self.sets.index(entry)
+        return self.sets.setdefault(entry, len(self.sets))
 
     def cell(self, font, chars, ink):
         return self.add_set(ink, [BDF[font][2][char] for char in chars])
@@ -207,8 +213,8 @@ def pack_list(entries):
 
 def cell_pixels(cells, width, height):
     return {
-        (x * width + i, y * height + j) for x, y in cells
-        for i in range(width) for j in range(height)
+        point for x, y in cells
+        for point in box(x * width, y * height, width, height)
     }
 
 
@@ -258,7 +264,7 @@ def mosaic(digit, style, screen):
         else:
             chars = "%&@#$8"
         layout.append((x * width, y * height, style.cell(font, chars, WHITE)))
-    return [layout, layout], cell_pixels(cells, width, height), (w * width, h * height)
+    return [layout, layout], cell_pixels(cells, width, height)
 
 
 def extruded(digit, style, screen):
@@ -280,15 +286,14 @@ def extruded(digit, style, screen):
             chars = "#%&#@"
         layout.append((x * width, y * height, style.cell(font, chars, WHITE)))
     covered = cells | move(cells, 1, 1)
-    size = ((w + 1) * width, (h + 1) * height)
-    return [layout, layout], cell_pixels(covered, width, height), size
+    return [layout, layout], cell_pixels(covered, width, height)
 
 
 @cache
 def gap_sizes(sizes):
     """Finds the gaps that several different dense characters fill snugly.
 
-    Returns {(width, height): [(character, pixels centered in the gap)]}.
+    Returns {(width, height): [the pixels of each character, centered in the gap]}.
     """
     pool = [(c, large_glyph(c, size)) for size in sizes for c in "@&%#$?+*=!<>"]
     pool += [(c, BDF["4x6"][2][c]) for c in "#%+=*x<>!?&$@:-.'\"~^"]
@@ -313,7 +318,7 @@ def gap_sizes(sizes):
                     fits.append((char, move(pixels, dx, dy)))
             needed = 2 if area <= 12 else 3 if area < 70 else 4
             if len({char for char, _ in fits}) >= needed:
-                gaps[w, h] = fits
+                gaps[w, h] = [pixels for _, pixels in fits]
     return gaps
 
 
@@ -332,8 +337,7 @@ def fill_with_gaps(region, gaps, rng):
         while room[tier]:
             places = []
             for x, y in sorted(free):
-                inside = ((x + i, y + j) for i in range(w) for j in range(h))
-                if not all(point in free for point in inside):
+                if not all(point in free for point in box(x, y, w, h)):
                     continue
                 around = [(x + i, y + j) for i in range(w) for j in (-1, h)]
                 around += [(x + i, y + j) for i in (-1, w) for j in range(h)]
@@ -344,9 +348,7 @@ def fill_with_gaps(region, gaps, rng):
             _, x, y = max(places)
             layout.append((x, y, (w, h)))
             room[tier] -= 1
-            free.difference_update(
-                (x + i, y + j) for i in range(-1, w + 1) for j in range(-1, h + 1)
-            )
+            free.difference_update(box(x - 1, y - 1, w + 2, h + 2))
     return layout
 
 
@@ -357,12 +359,12 @@ def packed(digit, style, screen):
     gaps = gap_sizes(sizes)
     layouts = [
         [
-            (x, y, style.add_set(WHITE, [pixels for _, pixels in gaps[gap]]))
+            (x, y, style.add_set(WHITE, gaps[gap]))
             for x, y, gap in fill_with_gaps(region, gaps, rng)
         ]
         for _ in range(2)
     ]
-    return layouts, region, (w, h)
+    return layouts, region
 
 
 @cache
@@ -372,13 +374,13 @@ def characters_of_height(height):
     Returns its width and the pixels of each character, centered in the box.
     """
     spare = 2 if height < 15 else 3
-    sizes = {
-        char: [large_glyph(char, size) for size in range(6, 42)] for char in "@&%#$8"
-    }
+    characters = [
+        [large_glyph(char, size) for size in range(6, 42)] for char in "@&%#$8"
+    ]
     best_width, best = 0, []
     for width in range(max(4, round(height * 0.6)), round(height * 0.85) + 1):
         fits = []
-        for glyphs in sizes.values():
+        for glyphs in characters:
             boxes = [(bounds(pixels), pixels) for pixels in glyphs]
             boxes = [
                 (w * h, (width - w) // 2 - left, (height - h) // 2 - top, pixels)
@@ -462,7 +464,7 @@ def stacked(digit, style, screen):
         ]
         for _ in range(2)
     ]
-    return layouts, region, (w, h)
+    return layouts, region
 
 
 STYLES = {
@@ -474,9 +476,9 @@ def make_style(name, screen):
     style = Style(screen["slot"])
     slot_w, slot_h = screen["slot"]
     for digit in "0123456789":
-        layouts, region, (w, h) = STYLES[name](digit, style, screen)
+        layouts, region = STYLES[name](digit, style, screen)
+        _, _, w, h = bounds(region)
         left, top = (slot_w - w) // 2, (slot_h - h) // 2
-        assert left >= 0 and top >= 0, f"{name} {digit} does not fit its slot"
         layouts = [[(x + left, y + top, s) for x, y, s in layout] for layout in layouts]
         backing = grow(move(region, left, top), screen["outline"])
         x, y, width, height = bounds(backing)
@@ -489,13 +491,10 @@ def make_style(name, screen):
 
 def write_file(job):
     name, tags = job
-    path = OUT / f"{name}{tags}.bin"
-    path.write_bytes(make_style(name, SCREENS[tags]))
-    return f"{path.relative_to(ROOT)} {path.stat().st_size} bytes"
+    return write_data(OUT / f"{name}{tags}.bin", make_style(name, SCREENS[tags]))
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     with Pool() as pool:
         for line in pool.imap(write_file, [(n, t) for t in SCREENS for n in STYLES]):
             print(line)

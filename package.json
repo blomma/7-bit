@@ -24,6 +24,10 @@
       "TEMPERATURE",
       "SUNRISE",
       "SUNSET",
+      "NEXT_SUNRISE",
+      "NEXT_SUNSET",
+      "NEW_MOON",
+      "SOUTHERN",
       "FEELS_LIKE",
       "FORECAST_START",
       "FORECAST",
@@ -32,7 +36,7 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To show the weather where you are",
+        "reason": "To show the weather, the sun and the moon where you are",
         "required": false
       }
     ],

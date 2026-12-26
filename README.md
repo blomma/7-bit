@@ -27,11 +27,24 @@ phone app, for the first of their locations and in their unit. It needs version
 2.0.0 or later of that app, and the `Location` permission.
 
 `src/pkjs/weather.js` subscribes to the plugin and passes the weather on to the
-watch, which keeps it for three hours after the phone last sent it. Night is from
-sunset to sunrise, or from 18:00 to 6:00 if the plugin does not give those times.
+watch, which keeps it for three hours after the phone last sent it.
 
-The watch works out the phase of the moon itself, to within about half a day. It
-shows the moon as seen from the northern hemisphere.
+## Sun and moon
+
+These come from a plugin that serves `astronomy/sun` and `astronomy/moon`, such as
+Almanac, for the same place as the weather. `src/pkjs/astronomy.js` passes on:
+
+- when the sun rises and sets today
+- when it does so next, which tells day from night, near the poles too
+- the phase of the moon, and whether it is seen from the southern hemisphere, where
+  it is upside down
+
+The watch goes on from there when the phone is away. It shows the times of today for
+a day after the phone last sent them, and goes by its phase of the moon for five.
+
+Without such a plugin, sunrise and sunset come from the weather plugin. If that does
+not have them either, night is from 18:00 to 6:00. The watch then works out the phase
+of the moon itself, to within a day, as seen from the northern hemisphere.
 
 ## Settings
 
@@ -108,6 +121,14 @@ once:
     }
   ]
 }
+```
+
+The emulator has no astronomy plugin of its own. Install one next to the watchface, and
+say where the phone is:
+
+```sh
+pebble install --emulator emery path/to/almanac.pbw
+pebble emu-set-location --emulator emery -- -33.87 151.21
 ```
 
 ## Formatting the C code

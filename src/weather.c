@@ -10,14 +10,6 @@
 // The phone sends the weather at least every half hour while it can read it.
 #define MAX_AGE (3 * SECONDS_PER_HOUR)
 
-#define DEFAULT_SUNRISE_HOUR 6
-#define DEFAULT_SUNSET_HOUR 18
-
-// A new moon, 2000-01-06 18:14 UTC, and the average time between two of them.
-// The real time varies, so the phase can be off by about half a day.
-#define NEW_MOON 947182440
-#define SECONDS_PER_LUNATION 2551443
-
 // The phone sends a few days, from today, in this many bytes each: the high and
 // the low, 16 bits each, little endian, then the condition and the chance of
 // rain. toForecast() in src/pkjs/weather.js writes them.
@@ -28,9 +20,6 @@
 // bytes. After a change to its size, what was saved before is ignored.
 typedef struct {
     int32_t received;
-    // Both are 0 if they are not known.
-    int32_t sunrise;
-    int32_t sunset;
     int32_t condition;
     char    temperature[8];
     char    feels_like[8];
@@ -53,12 +42,6 @@ static int32_t prv_max(int32_t a, int32_t b) {
     return a > b ? a : b;
 }
 
-// The remainder that is never negative.
-static int32_t prv_modulo(int32_t value, int32_t divisor) {
-    const int32_t remainder = value % divisor;
-    return remainder < 0 ? remainder + divisor : remainder;
-}
-
 static Condition prv_condition(int32_t code) {
     return code >= 0 && code < CONDITION_COUNT ? (Condition)code
                                                : CONDITION_UNKNOWN;
@@ -79,22 +62,17 @@ void weather_init(void) {
 bool weather_receive(DictionaryIterator *iterator) {
     const Tuple *condition   = dict_find(iterator, MESSAGE_KEY_CONDITION);
     const Tuple *temperature = dict_find(iterator, MESSAGE_KEY_TEMPERATURE);
-    const Tuple *sunrise     = dict_find(iterator, MESSAGE_KEY_SUNRISE);
-    const Tuple *sunset      = dict_find(iterator, MESSAGE_KEY_SUNSET);
     const Tuple *feels_like  = dict_find(iterator, MESSAGE_KEY_FEELS_LIKE);
     const Tuple *start       = dict_find(iterator, MESSAGE_KEY_FORECAST_START);
     const Tuple *forecast    = dict_find(iterator, MESSAGE_KEY_FORECAST);
     // A message without these has something else in it, such as the style.
     if (!condition || !temperature || temperature->type != TUPLE_CSTRING ||
-        !sunrise || !sunset || !feels_like ||
-        feels_like->type != TUPLE_CSTRING) {
+        !feels_like || feels_like->type != TUPLE_CSTRING) {
         return false;
     }
 
     // The message is gone after this function, so copy what is in it.
     s_weather.condition = prv_condition(condition->value->int32);
-    s_weather.sunrise   = sunrise->value->int32;
-    s_weather.sunset    = sunset->value->int32;
     s_weather.received  = (int32_t)time(NULL);
     snprintf(s_weather.temperature, sizeof(s_weather.temperature), "%s",
              temperature->value->cstring);
@@ -132,15 +110,6 @@ const char *weather_feels_like(time_t now) {
     return prv_is_current(now) ? s_weather.feels_like : "";
 }
 
-bool weather_sun_times(time_t now, time_t *sunrise, time_t *sunset) {
-    if (!prv_is_current(now) || !s_weather.sunrise || !s_weather.sunset) {
-        return false;
-    }
-    *sunrise = s_weather.sunrise;
-    *sunset  = s_weather.sunset;
-    return true;
-}
-
 bool weather_day(time_t now, int index, Day *day) {
     if (!prv_is_current(now)) {
         return false;
@@ -159,24 +128,4 @@ bool weather_day(time_t now, int index, Day *day) {
     day->condition       = prv_condition(bytes[4]);
     day->rain            = bytes[5];
     return true;
-}
-
-bool weather_is_night(time_t now) {
-    if (s_weather.sunrise && s_weather.sunset) {
-        // The times may be a few days old, but they change little from day to
-        // day.
-        const int32_t since_sunrise =
-            prv_modulo((int32_t)now - s_weather.sunrise, SECONDS_PER_DAY);
-        const int32_t day_length =
-            prv_modulo(s_weather.sunset - s_weather.sunrise, SECONDS_PER_DAY);
-        return since_sunrise >= day_length;
-    }
-    const int hour = localtime(&now)->tm_hour;
-    return hour < DEFAULT_SUNRISE_HOUR || hour >= DEFAULT_SUNSET_HOUR;
-}
-
-int32_t weather_moon_angle(time_t now) {
-    const int32_t age =
-        prv_modulo((int32_t)now - NEW_MOON, SECONDS_PER_LUNATION);
-    return (int32_t)((int64_t)age * TRIG_MAX_ANGLE / SECONDS_PER_LUNATION);
 }

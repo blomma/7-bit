@@ -31,9 +31,6 @@ const char *weather_temperature(time_t now);
 // What the temperature feels like, in the same way.
 const char *weather_feels_like(time_t now);
 
-// The times of today, as far as the phone knows. False if they are not known.
-bool weather_sun_times(time_t now, time_t *sunrise, time_t *sunset);
-
 #define DEGREES_UNKNOWN INT16_MAX
 #define RAIN_UNKNOWN UINT8_MAX
 
@@ -50,11 +47,3 @@ typedef struct {
 
 // The forecast for a day, where 0 is today. False if there is none.
 bool weather_day(time_t now, int index, Day *day);
-
-// Whether the sun is down. Without the times of sunrise and sunset it goes by
-// fixed hours.
-bool weather_is_night(time_t now);
-
-// How far the moon is through its phases, as an angle: 0 is a new moon and half
-// of TRIG_MAX_ANGLE a full moon.
-int32_t weather_moon_angle(time_t now);

@@ -12,6 +12,7 @@
 
 #include "sky.h"
 
+#include "astronomy.h"
 #include "characters.h"
 #include "labels.h"
 #include "weather.h"
@@ -337,7 +338,9 @@ static bool prv_is_moon_glint(const Shape *shape, int column, int row,
 }
 
 // The part of the moon that the sun shines on is white. It grows from the right
-// until the moon is full, and then shrinks towards the left.
+// until the moon is full, and then shrinks towards the left. South of the
+// equator it is the other way round: there astronomy_moon_angle() counts
+// backwards, so nothing has to change here.
 static bool prv_is_moon_lit(const Shape *shape, int x, int y,
                             const void *context) {
     const MoonLight *light = context;
@@ -680,8 +683,8 @@ void sky_draw(GBitmap *frame, GRect area, time_t now, uint32_t seed) {
     const Condition condition   = weather_condition(now);
     const Scene    *scene       = &SCENES[condition];
     const char     *temperature = weather_temperature(now);
-    const bool      is_night    = weather_is_night(now);
-    const int32_t   moon_angle  = weather_moon_angle(now);
+    const bool      is_night    = astronomy_is_night(now);
+    const int32_t   moon_angle  = astronomy_moon_angle(now);
     const int32_t   motion      = s_motion;
     const int       size        = area.size.h;
     const int       middle      = area.origin.x + area.size.w / 2;

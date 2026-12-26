@@ -2,7 +2,10 @@
 // Pebble app, and passes it on to the watch.
 
 // From start to end: subscribe() asks for the weather, toMessage() turns what
-// comes in into a message, and send() sends it, again and again.
+// comes in into a message, and src/pkjs/sender.js sends it, again and again.
+
+var astronomy = require("./astronomy");
+var sender = require("./sender").create("weather");
 
 // The values match the Condition enum in src/weather.h.
 var CONDITIONS = {
@@ -17,11 +20,6 @@ var CONDITIONS = {
   rain_and_snow: 8,
 };
 
-// The watch drops weather that is a few hours old. The plugin only tells when
-// something changes, so the weather is sent again to say that it still holds.
-var RESEND_MS = 30 * 60 * 1000;
-var RETRY_MS = 10 * 1000;
-
 var SECONDS_PER_DAY = 24 * 60 * 60;
 
 // The watch shows two days. The third is for after midnight, until the phone
@@ -32,7 +30,8 @@ var FORECAST_DAYS = 3;
 var DEGREES_UNKNOWN = 0x7fff;
 var RAIN_UNKNOWN = 0xff;
 
-// What to ask the plugin for.
+// What to ask the plugin for. The sunrise and sunset are for
+// src/pkjs/astronomy.js.
 var PROPERTIES = [
   "temperature",
   "feels_like",
@@ -44,26 +43,6 @@ var PROPERTIES = [
   "daily_condition_code",
   "daily_precipitation",
 ];
-
-var latest = null;
-var timer = null;
-
-// Calls send() after a delay, instead of any earlier plan to do so.
-function schedule(delay) {
-  clearTimeout(timer);
-  timer = setTimeout(send, delay);
-}
-
-function send() {
-  if (!latest) {
-    return;
-  }
-  schedule(RESEND_MS);
-  Pebble.sendAppMessage(latest, null, function () {
-    console.log("Could not send the weather, trying again");
-    schedule(RETRY_MS);
-  });
-}
 
 // Any property, and any shape of it, can be missing.
 function read(properties, name, shape, field) {
@@ -133,14 +112,10 @@ function toMessage(properties) {
     read(properties, "condition_code", "shortText", "text");
   var degrees = read(properties, "temperature", "numericValue", "value");
   var feelsLike = read(properties, "feels_like", "numericValue", "value");
-  var sunrise = read(properties, "sunrise", "timestamp", "value");
-  var sunset = read(properties, "sunset", "timestamp", "value");
   var message = {
     CONDITION: CONDITIONS[code] || CONDITIONS.unknown,
     TEMPERATURE: String(round(degrees, "")),
     FEELS_LIKE: String(round(feelsLike, "")),
-    SUNRISE: round(sunrise, 0),
-    SUNSET: round(sunset, 0),
   };
   var today = findToday(properties);
   var forecast = today === null ? [] : toForecast(properties, today);
@@ -164,14 +139,15 @@ function subscribe() {
     onData: function (update) {
       // The first is the one that the user has put first in the Pebble app.
       var here = update.instances[0];
-      latest = here ? toMessage(here.properties) : null;
-      send();
+      sender.send(here ? toMessage(here.properties) : null);
+      astronomy.setWeather(here || null);
     },
     onError: function (error) {
       // The subscription goes on. Until it works again the watch keeps what it
       // has, for as long as that is recent enough.
       console.log("No weather: " + error.code + " " + error.message);
-      latest = null;
+      sender.send(null);
+      astronomy.setWeather(null);
     },
   });
 }

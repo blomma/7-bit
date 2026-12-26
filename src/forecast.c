@@ -6,6 +6,7 @@
 
 #include "forecast.h"
 
+#include "astronomy.h"
 #include "labels.h"
 #include "weather.h"
 
@@ -148,7 +149,7 @@ void forecast_draw(GBitmap *frame, GRect area, time_t now) {
 
     time_t sunrise;
     time_t sunset;
-    if (weather_sun_times(now, &sunrise, &sunset)) {
+    if (astronomy_sun_times(now, &sunrise, &sunset)) {
         prv_draw_sun_times(frame, sunrise, sunset, center,
                            top + (LINES - 1) * (line + LINE_GAP));
     }

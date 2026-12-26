@@ -10,12 +10,14 @@ Pebble app bundles only the page itself, so the data has to be in it, between th
 watches, as the styles look alike on them.
 
 The order is that of the Style enum in src/main.c. This also checks that STYLES
-in src/pkjs/settings.js has the same order.
+in src/pkjs/settings.js has the same order. page_format.py then formats the page.
 """
 import base64
 import re
 import sys
 from pathlib import Path
+
+from page_format import formatted
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "src" / "pkjs" / "config.html"
@@ -23,10 +25,8 @@ SETTINGS = ROOT / "src" / "pkjs" / "settings.js"
 WATCH = ROOT / "src" / "main.c"
 DIGITS = ROOT / "resources" / "digits"
 
-# How far the script in the page is indented, so that the page stays formatted.
-INDENT = " " * 6
-BEGIN = f"{INDENT}// previews: begin (tools/config_previews.py)\n"
-END = f"{INDENT}// previews: end\n"
+BEGIN = "// previews: begin (tools/config_previews.py)\n"
+END = "// previews: end\n"
 
 
 def style_names():
@@ -44,19 +44,20 @@ def style_names():
 
 
 def previews():
-    lines = [f"{INDENT}const PREVIEWS = [\n"]
+    lines = ["const PREVIEWS = [\n"]
     for name in style_names():
         data = (DIGITS / f"{name}~color~200w.bin").read_bytes()
-        lines.append(f'{INDENT}  "{base64.b64encode(data).decode()}", // {name}\n')
-    return "".join([*lines, f"{INDENT}];\n"])
+        lines.append(f'"{base64.b64encode(data).decode()}", // {name}\n')
+    return "".join([*lines, "];\n"])
 
 
 def main():
     page = PAGE.read_text()
     before, rest = page.split(BEGIN)
     _, after = rest.split(END)
-    updated = before + BEGIN + previews() + END + after
-    if updated == page:
+    updated = formatted(before + BEGIN + previews() + END + after, PAGE)
+    # The page is formatted too, so that only a change to the content counts.
+    if updated == formatted(page, PAGE):
         print("The previews are up to date")
     elif "--check" in sys.argv[1:]:
         sys.exit("The previews are out of date: run tools/config_previews.py")

@@ -69,7 +69,8 @@ running there.
 
 The page shows a picture of each style, drawn from the data in `resources/digits`. It
 holds a copy of that data. After a change to the digits or the styles, run this, or
-add `--check` to only see whether the copy is up to date:
+add `--check` to only see whether the copy is up to date. It needs Node, to format the
+page:
 
 ```sh
 python3 tools/config_previews.py

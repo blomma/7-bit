@@ -6,6 +6,7 @@
 //   almanac.c     everything below the band
 //   weather.c     keeps the weather that the phone sent
 //   astronomy.c   keeps what the phone sent about the sun and the moon
+//   astrology.c   keeps what the phone sent about the ascendant and the rulers
 //
 // Each .c file has a .h file that lists what the other files may use from it.
 // The code in src/pkjs runs on the phone, not on the watch.
@@ -40,6 +41,7 @@
 #include <pebble.h>
 
 #include "almanac.h"
+#include "astrology.h"
 #include "astronomy.h"
 #include "characters.h"
 #include "labels.h"
@@ -54,7 +56,7 @@
 #define SHADOW_BELOW_DIVISOR 8
 
 // Values that have to survive a restart are saved on the watch under a number.
-// Each needs its own: weather.c uses 2 and astronomy.c 3.
+// Each needs its own: weather.c uses 2, astronomy.c 3 and astrology.c 4.
 #define PERSIST_KEY_STYLE 1
 
 // An enum gives names to numbers. STYLE_COUNT comes last, so it is how many
@@ -218,7 +220,7 @@ static void prv_time_layer_update(Layer *layer, GContext *ctx) {
     const int shadow_below = slot.h / SHADOW_BELOW_DIVISOR;
     prv_draw_shadow(frame, top + slot.h, 1, shadow_below);
 
-    // 5. The moonrise and moonset.
+    // 5. The moon, the ascendant and the rulers of the day and the hour.
     // They get what is left, which is nothing next to Quick View.
     const int below = top + slot.h + shadow_below;
     almanac_draw(frame, GRect(0, below, size.w, visible - below), now);
@@ -320,6 +322,9 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
     if (astronomy_receive(iterator)) {
         layer_mark_dirty(s_time_layer);
     }
+    if (astrology_receive(iterator)) {
+        layer_mark_dirty(s_time_layer);
+    }
 }
 
 static void prv_inbox_dropped(AppMessageResult reason, void *context) {
@@ -378,6 +383,7 @@ static void prv_init(void) {
     prv_load_settings();
     weather_init();
     astronomy_init();
+    astrology_init();
 
     s_window = window_create();
     // The color behind everything else.

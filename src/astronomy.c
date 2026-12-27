@@ -107,6 +107,14 @@ bool astronomy_receive(DictionaryIterator *iterator) {
     return true;
 }
 
+time_t astronomy_sunrise(void) {
+    return s_astronomy.sunrise;
+}
+
+time_t astronomy_sunset(void) {
+    return s_astronomy.sunset;
+}
+
 time_t astronomy_moonrise(void) {
     return s_astronomy.moonrise;
 }

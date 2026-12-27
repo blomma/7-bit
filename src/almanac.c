@@ -1,28 +1,34 @@
-// Draws what is below the band: a column for when the moon rises, and one for
-// when it sets.
+// Draws what is below the band. There are no titles: where something is tells
+// what it is.
+//
+//     moonrise          moonset       the moon: it rises on the left, in the
+//              ASCENDANT              east, and sets on the right
+//     day ruler      hour ruler       the longer time first
+//
+// A moonrise or moonset is white if it is today, and pink if it is tomorrow.
 //
 // PBL_IF_ROUND_ELSE(a, b) is a on the round watch (gabbro) and b on the other
 // (emery).
 
 #include "almanac.h"
 
+#include "astrology.h"
 #include "astronomy.h"
 #include "labels.h"
 
-#define COLUMNS 2
-
-// On a round display the columns and the lines stand closer, since it gets
-// narrower downwards. "TOMORROW" in the last line has to stay clear of the
-// edge.
-#define ROUND_COLUMN_WIDTH 74
-
-// Each column has a title, a time and a day. The gap between them is in pixels.
-#define LINES 3
-#define LINE_GAP PBL_IF_ROUND_ELSE(2, 4)
+// Sizes and gaps in pixels. These are the ones to change to move things around.
+// COLUMN_WIDTH is how far the middle of the left side is from that of the
+// right. A round display gets narrower downwards, so there everything stands
+// closer. The longest names, such as "MERCURY", have to stay clear of the edge.
+#define COLUMN_WIDTH PBL_IF_ROUND_ELSE(70, 100)
+#define LINE_GAP PBL_IF_ROUND_ELSE(3, 6)
 
 // The text may start a little way into the shadow of the band, where it has
 // almost faded out.
 #define SHADOW_OVERLAP 3
+
+// What is drawn for something that is not known.
+#define UNKNOWN "-"
 
 // Whether two times are on the same day of the calendar, where the watch is.
 static bool prv_is_same_day(time_t a, time_t b) {
@@ -33,38 +39,32 @@ static bool prv_is_same_day(time_t a, time_t b) {
     return day_a.tm_year == day_b.tm_year && day_a.tm_yday == day_b.tm_yday;
 }
 
-// The name of the day that a time is on, or NULL if it is neither today nor
-// tomorrow.
-static const char *prv_day_name(time_t time, time_t now) {
-    if (prv_is_same_day(time, now)) {
-        return "TODAY";
-    }
+static bool prv_is_tomorrow(time_t time, time_t now) {
     // A day after noon is always tomorrow. A day after now may not be, as a day
     // in which the clocks change is an hour shorter or longer.
     const int    hour = localtime(&now)->tm_hour;
     const time_t noon = now + (12 - hour) * SECONDS_PER_HOUR;
-    return prv_is_same_day(time, noon + SECONDS_PER_DAY) ? "TOMORROW" : NULL;
+    return prv_is_same_day(time, noon + SECONDS_PER_DAY);
 }
 
-// Draws a line of text with its middle at the center.
-static void prv_draw_centered(GBitmap *frame, const char *text, int center,
-                              int top, GColor color) {
-    const int  left     = center - labels_text_size(text).w / 2;
+// Draws text with the middle of its top at a point. NULL is not known.
+static void prv_draw_centered(GBitmap *frame, const char *text, LabelSize size,
+                              GPoint top, GColor color) {
+    if (!text) {
+        text = UNKNOWN;
+    }
+    const int  left     = top.x - labels_text_size(text, size).w / 2;
     const bool outlined = false;
-    labels_draw_text(frame, text, GPoint(left, top), color, outlined);
+    labels_draw_text(frame, text, size, GPoint(left, top.y), color, outlined);
 }
 
-// A column: the title, and below it the time and the day. "line" is how far it
-// is from the top of one line to that of the next.
-static void prv_draw_column(GBitmap *frame, const char *title, time_t time,
-                            time_t now, int center, int top, int line) {
-    prv_draw_centered(frame, title, center, top, GColorMelon);
-
+// Draws when the moon rises or sets.
+static void prv_draw_time(GBitmap *frame, time_t time, time_t now, GPoint top) {
     // Some days have no moonrise or no moonset, and near the poles there can be
     // none for weeks. A time that is not known is 0, which is in 1970.
-    const char *day = prv_day_name(time, now);
-    if (!day) {
-        prv_draw_centered(frame, "-", center, top + line, GColorWhite);
+    const bool is_today = prv_is_same_day(time, now);
+    if (!is_today && !prv_is_tomorrow(time, now)) {
+        prv_draw_centered(frame, NULL, LABEL_SMALL, top, GColorMelon);
         return;
     }
 
@@ -78,29 +78,35 @@ static void prv_draw_column(GBitmap *frame, const char *title, time_t time,
                                                     : "%I:%M PM";
     char             text[12];
     strftime(text, sizeof(text), format, local);
-    prv_draw_centered(frame, text, center, top + line, GColorWhite);
-    prv_draw_centered(frame, day, center, top + 2 * line, GColorMelon);
+    prv_draw_centered(frame, text, LABEL_SMALL, top,
+                      is_today ? GColorWhite : GColorMelon);
 }
 
 void almanac_draw(GBitmap *frame, GRect area, time_t now) {
-    // The top of the first line and the middle of the display decide the rest.
-    const int text_height = labels_text_size("0").h;
-    const int line        = text_height + LINE_GAP;
-    const int height      = LINES * line - LINE_GAP;
-    const int room        = area.size.h + SHADOW_OVERLAP;
-    if (text_height == 0 || room < height) {
+    // Three lines, of which the one in the middle is larger.
+    const int small  = labels_text_size("0", LABEL_SMALL).h;
+    const int large  = labels_text_size("0", LABEL_LARGE).h;
+    const int height = small + LINE_GAP + large + LINE_GAP + small;
+    const int room   = area.size.h + SHADOW_OVERLAP;
+    if (small == 0 || room < height) {
         return;
     }
 
     // The round display is wider at the top of the area.
-    const int top = area.origin.y - SHADOW_OVERLAP +
-                    PBL_IF_ROUND_ELSE(0, (room - height) / 2);
-    const int column_width =
-        PBL_IF_ROUND_ELSE(ROUND_COLUMN_WIDTH, area.size.w / COLUMNS);
+    const int top    = area.origin.y - SHADOW_OVERLAP +
+                       PBL_IF_ROUND_ELSE(0, (room - height) / 2);
+    const int middle = top + small + LINE_GAP;
+    const int bottom = middle + large + LINE_GAP;
     const int center = area.origin.x + area.size.w / 2;
-    const int left   = center - column_width / 2;
-    prv_draw_column(frame, "MOONRISE", astronomy_moonrise(), now, left, top,
-                    line);
-    prv_draw_column(frame, "MOONSET", astronomy_moonset(), now,
-                    left + column_width, top, line);
+    const int left   = center - COLUMN_WIDTH / 2;
+    const int right  = center + COLUMN_WIDTH / 2;
+
+    prv_draw_time(frame, astronomy_moonrise(), now, GPoint(left, top));
+    prv_draw_time(frame, astronomy_moonset(), now, GPoint(right, top));
+    prv_draw_centered(frame, astrology_ascendant(now), LABEL_LARGE,
+                      GPoint(center, middle), GColorWhite);
+    prv_draw_centered(frame, astrology_day_ruler(now), LABEL_SMALL,
+                      GPoint(left, bottom), GColorMelon);
+    prv_draw_centered(frame, astrology_hour_ruler(now), LABEL_SMALL,
+                      GPoint(right, bottom), GColorMelon);
 }

@@ -33,6 +33,12 @@
             "MOONSET",
             "NEW_MOON",
             "SOUTHERN",
+            "ASCENDANTS",
+            "ASCENDANT_ENDS",
+            "DAY_RULER",
+            "HOUR_RULER",
+            "HOUR_START",
+            "HOUR_END",
             "FEELS_LIKE",
             "SYNC_REQUEST"
         ],

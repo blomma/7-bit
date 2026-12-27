@@ -2,19 +2,16 @@
 
 #include "characters.h"
 
-// The file has a single set, which tools/make_labels.py writes.
-#define SET_TEXT 0
-
-// The characters that have a glyph. tools/make_labels.py reads them from here,
-// so run it after a change.
-static const char TEXT[] = "0123456789-:" DEGREE_SIGN "ADEFILMNOPRSTWY";
+// The characters that have a glyph, in both sizes. tools/make_labels.py reads
+// them from here, so run it after a change.
+static const char TEXT[] = "0123456789-:" DEGREE_SIGN "ABCEFGIJLMNOPQRSTUVY";
 
 // The data of the file, NULL while it is not loaded.
 static uint8_t *s_data;
 
 // The glyph of a character, or NULL if it has none, as a space.
-static const uint8_t *prv_text_glyph(char character) {
-    return characters_find(s_data, characters_set(s_data, SET_TEXT), TEXT,
+static const uint8_t *prv_text_glyph(char character, LabelSize size) {
+    return characters_find(s_data, characters_set(s_data, size), TEXT,
                            character);
 }
 
@@ -36,7 +33,7 @@ void labels_deinit(void) {
     s_data = NULL;
 }
 
-GSize labels_text_size(const char *text) {
+GSize labels_text_size(const char *text, LabelSize size) {
     if (!s_data) {
         return GSizeZero;
     }
@@ -44,13 +41,15 @@ GSize labels_text_size(const char *text) {
     // end, which stops the loop.
     int width = 0;
     for (const char *c = text; *c; c++) {
-        width += prv_advance(prv_text_glyph(*c));
+        width += prv_advance(prv_text_glyph(*c, size));
     }
-    return GSize(width, characters_slot_size(s_data).h);
+    // Every line is as high as a digit. Only the tail of a Q hangs below it.
+    const GRect digit = characters_glyph_bounds(prv_text_glyph('0', size));
+    return GSize(width, digit.origin.y + digit.size.h);
 }
 
-void labels_draw_text(GBitmap *frame, const char *text, GPoint origin,
-                      GColor color, bool outlined) {
+void labels_draw_text(GBitmap *frame, const char *text, LabelSize size,
+                      GPoint origin, GColor color, bool outlined) {
     if (!s_data) {
         return;
     }
@@ -59,7 +58,7 @@ void labels_draw_text(GBitmap *frame, const char *text, GPoint origin,
         // Where the next character goes. After each one it moves to the right.
         GPoint at = origin;
         for (const char *c = text; *c; c++) {
-            const uint8_t *glyph = prv_text_glyph(*c);
+            const uint8_t *glyph = prv_text_glyph(*c, size);
             if (glyph && pass == 0) {
                 characters_draw_outline(frame, glyph, at);
             } else if (glyph) {

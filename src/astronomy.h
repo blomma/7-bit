@@ -9,6 +9,11 @@ void astronomy_init(void);
 // neither.
 bool astronomy_receive(DictionaryIterator *iterator);
 
+// When the sun rises and sets, on the day that the phone last sent or the next.
+// 0 if that is not known.
+time_t astronomy_sunrise(void);
+time_t astronomy_sunset(void);
+
 // When the moon rises and sets next, or 0 if that is not known. Without the
 // phone they stay what they were, so after a while they are in the past.
 time_t astronomy_moonrise(void);

@@ -587,12 +587,12 @@ static void prv_draw_temperature(GBitmap *frame, GPoint center, int left,
     // moves up a little, so that the two together are in the middle.
     char text[16];
     snprintf(text, sizeof(text), "FEELS %d" DEGREE_SIGN, feels_like);
-    const GSize size     = labels_text_size(text);
+    const GSize size     = labels_text_size(text, LABEL_SMALL);
     const int   line_gap = 3;
     if (feels_like != DEGREES_UNKNOWN &&
         height + line_gap + size.h <= room * 2 / 3) {
         center.y -= (size.h + line_gap) / 2;
-        labels_draw_text(frame, text,
+        labels_draw_text(frame, text, LABEL_SMALL,
                          GPoint(prv_max(left, center.x - size.w / 2),
                                 center.y - height / 2 + height + line_gap),
                          GColorWhite, true);

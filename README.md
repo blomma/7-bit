@@ -16,9 +16,23 @@ light passes over the moon. `ANIMATION_MS` in `src/sky.c` sets how long.
 In an emulator, `pebble emu-button click back` turns the backlight on, but
 `pebble emu-tap` does not.
 
-Below the band is when the moon rises and sets next, today or tomorrow. A dash means
-that it does so on neither day, or that the time is not known. Timeline Quick View
-takes its place while it is shown.
+Below the band are five things without titles. Where each one is tells what it is:
+
+|                  |               |                   |
+| ---------------- | ------------- | ----------------- |
+| next moonrise    |               | next moonset      |
+|                  | **ascendant** |                   |
+| ruler of the day |               | ruler of the hour |
+
+- **The moon** rises on the left, in the east, and sets on the right. A time is white if
+  it is today, and pink if it is tomorrow.
+- **The ascendant**, in large letters, is the sign of the zodiac that is rising now.
+- **The rulers** are the planets that rule the day, which starts at sunrise, and the
+  planetary hour, a twelfth of the time from sunrise to sunset or from sunset to sunrise.
+
+A dash means that something is not known, or that the moon does not rise or set today or
+tomorrow. In polar day and night there are no planetary hours. Timeline Quick View takes
+the place of all this while it is shown.
 
 ## Weather
 
@@ -29,20 +43,23 @@ phone app, for the first of their locations and in their unit. It needs version
 `src/pkjs/weather.js` subscribes to the plugin and passes the weather on to the
 watch, which keeps it for three hours after the phone last sent it.
 
-## Sun and moon
+## Sun, moon and signs
 
-These come from a plugin that serves `astronomy/sun` and `astronomy/moon`, such as
-Almanac, for the same place as the weather. `src/pkjs/astronomy.js` passes on:
+These come from a plugin that serves `astronomy/sun`, `astronomy/moon` and
+`astrology/location`, such as Almanac, for the same place as the weather. `src/pkjs/astronomy.js` passes on:
 
 - when the sun rises and sets next, which tells day from night, near the poles too
 - when the moon rises and sets next
+- the ascendant, the signs that rise after it in the next day, and when each ends
+- the rulers of the day and the hour, and when that hour starts and ends
 - the phase of the moon, and whether it is seen from the southern hemisphere, where
   it is upside down
 
 The watch goes on from there when the phone is away. A moonrise or moonset that has
 passed stays until the end of the day, and the phase of the moon is good for five days.
+The ascendant and the rulers stay right for a day, and are dashes after that.
 
-Without such a plugin there is no moonrise or moonset, and the watch works out the phase
+Without such a plugin all that is below the band is a dash, and the watch works out the phase
 of the moon itself, to within a day, as seen from the northern hemisphere. Sunrise and
 sunset then come from the weather plugin. If that does not have them either, night is
 from 18:00 to 6:00.

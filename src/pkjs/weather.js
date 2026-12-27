@@ -20,15 +20,8 @@ var CONDITIONS = {
     rain_and_snow: 8,
 };
 
-var SECONDS_PER_DAY = 24 * 60 * 60;
-
-// The watch shows two days. The third is for after midnight, until the phone
-// sends the weather again.
-var FORECAST_DAYS = 3;
-
-// The values match DEGREES_UNKNOWN and RAIN_UNKNOWN in src/weather.h.
+// The value matches DEGREES_UNKNOWN in src/weather.h.
 var DEGREES_UNKNOWN = 0x7fff;
-var RAIN_UNKNOWN = 0xff;
 
 // What to ask the plugin for. The sunrise and sunset are for
 // src/pkjs/astronomy.js.
@@ -38,10 +31,6 @@ var PROPERTIES = [
     "condition_code",
     "sunrise",
     "sunset",
-    "daily_high",
-    "daily_low",
-    "daily_condition_code",
-    "daily_precipitation",
 ];
 
 // Any property, and any shape of it, can be missing.
@@ -50,64 +39,10 @@ function read(properties, name, shape, field) {
     return property && property[shape] ? property[shape][field] : undefined;
 }
 
-// The value as a whole number, or "unknown" if there is no value.
-function round(value, unknown) {
-    return typeof value === "number" ? Math.round(value) : unknown;
-}
-
-// The values of a series, one for each day from the one that starts at start.
-// A value that is missing is undefined or null.
-function readDays(properties, name, shape, start) {
-    var series = properties[name] && properties[name].series;
-    if (!series || !series[shape] || typeof series.start !== "number") {
-        return [];
-    }
-    // A day in which the clocks change is an hour shorter or longer.
-    var skipped = Math.round((start - series.start) / SECONDS_PER_DAY);
-    return skipped >= 0 ? series[shape].values.slice(skipped) : [];
-}
-
-// The start of today where the weather is, by the first series that has it.
-function findToday(properties) {
-    var now = Date.now() / 1000;
-    for (var i = 0; i < PROPERTIES.length; i++) {
-        var property = properties[PROPERTIES[i]];
-        var start = property && property.series && property.series.start;
-        if (typeof start === "number" && start <= now) {
-            var days = Math.floor((now - start) / SECONDS_PER_DAY);
-            return start + days * SECONDS_PER_DAY;
-        }
-    }
-    return null;
-}
-
-// The bytes that src/weather.c describes, or none if there is no forecast.
-function toForecast(properties, today) {
-    var highs = readDays(properties, "daily_high", "numericValue", today);
-    var lows = readDays(properties, "daily_low", "numericValue", today);
-    var codes = readDays(properties, "daily_condition_code", "longText", today);
-    var rain = readDays(
-        properties,
-        "daily_precipitation",
-        "numericValue",
-        today
-    );
-    var count = Math.min(FORECAST_DAYS, Math.max(highs.length, lows.length));
-
-    var bytes = [];
-    // A byte is too small for degrees below zero and "unknown", so they take two,
-    // the low one first.
-    function pushDegrees(value) {
-        var degrees = round(value, DEGREES_UNKNOWN);
-        bytes.push(degrees & 0xff, (degrees >> 8) & 0xff);
-    }
-    for (var i = 0; i < count; i++) {
-        pushDegrees(highs[i]);
-        pushDegrees(lows[i]);
-        bytes.push(CONDITIONS[codes[i]] || CONDITIONS.unknown);
-        bytes.push(round(rain[i], RAIN_UNKNOWN));
-    }
-    return bytes;
+// The temperature in whole degrees.
+function toDegrees(properties, name) {
+    var value = read(properties, name, "numericValue", "value");
+    return typeof value === "number" ? Math.round(value) : DEGREES_UNKNOWN;
 }
 
 // The message for the watch. weather_receive() in src/weather.c reads it.
@@ -115,20 +50,11 @@ function toMessage(properties) {
     var code =
         read(properties, "condition_code", "longText", "text") ||
         read(properties, "condition_code", "shortText", "text");
-    var degrees = read(properties, "temperature", "numericValue", "value");
-    var feelsLike = read(properties, "feels_like", "numericValue", "value");
-    var message = {
+    return {
         CONDITION: CONDITIONS[code] || CONDITIONS.unknown,
-        TEMPERATURE: round(degrees, DEGREES_UNKNOWN),
-        FEELS_LIKE: round(feelsLike, DEGREES_UNKNOWN),
+        TEMPERATURE: toDegrees(properties, "temperature"),
+        FEELS_LIKE: toDegrees(properties, "feels_like"),
     };
-    var today = findToday(properties);
-    var forecast = today === null ? [] : toForecast(properties, today);
-    if (forecast.length) {
-        message.FORECAST_START = today;
-        message.FORECAST = forecast;
-    }
-    return message;
 }
 
 function subscribe() {

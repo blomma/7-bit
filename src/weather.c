@@ -10,12 +10,6 @@
 // The phone sends the weather at least every half hour while it can read it.
 #define MAX_AGE (3 * SECONDS_PER_HOUR)
 
-// The phone sends a few days, from today, in this many bytes each: the high and
-// the low, 16 bits each, little endian, then the condition and the chance of
-// rain. toForecast() in src/pkjs/weather.js writes them.
-#define FORECAST_DAYS 3
-#define BYTES_PER_DAY 6
-
 // Everything we know about the weather. It is saved in one piece, at most 256
 // bytes. After a change to its size, what was saved before is ignored.
 typedef struct {
@@ -23,10 +17,6 @@ typedef struct {
     int32_t condition;
     int16_t temperature;
     int16_t feels_like;
-    // The start of the first day of the forecast.
-    int32_t forecast_start;
-    int32_t forecast_days;
-    uint8_t forecast[FORECAST_DAYS * BYTES_PER_DAY];
 } Weather;
 
 static Weather s_weather;
@@ -38,18 +28,9 @@ static bool prv_is_current(time_t now) {
     return s_weather.received != 0 && age < MAX_AGE && age > -MAX_AGE;
 }
 
-static int32_t prv_max(int32_t a, int32_t b) {
-    return a > b ? a : b;
-}
-
 static Condition prv_condition(int32_t code) {
     return code >= 0 && code < CONDITION_COUNT ? (Condition)code
                                                : CONDITION_UNKNOWN;
-}
-
-// Puts two bytes together into one number, the low byte first.
-static int16_t prv_read_int16(const uint8_t *bytes) {
-    return (int16_t)(bytes[0] | bytes[1] << 8);
 }
 
 void weather_init(void) {
@@ -63,8 +44,6 @@ bool weather_receive(DictionaryIterator *iterator) {
     const Tuple *condition   = dict_find(iterator, MESSAGE_KEY_CONDITION);
     const Tuple *temperature = dict_find(iterator, MESSAGE_KEY_TEMPERATURE);
     const Tuple *feels_like  = dict_find(iterator, MESSAGE_KEY_FEELS_LIKE);
-    const Tuple *start       = dict_find(iterator, MESSAGE_KEY_FORECAST_START);
-    const Tuple *forecast    = dict_find(iterator, MESSAGE_KEY_FORECAST);
     // A message without these has something else in it, such as the style.
     if (!condition || !temperature || !feels_like) {
         return false;
@@ -76,21 +55,12 @@ bool weather_receive(DictionaryIterator *iterator) {
     s_weather.temperature = (int16_t)temperature->value->int32;
     s_weather.feels_like  = (int16_t)feels_like->value->int32;
 
-    // Without a forecast the phone leaves out both of these.
-    s_weather.forecast_days = 0;
-    if (start && forecast && forecast->type == TUPLE_BYTE_ARRAY) {
-        const int days           = forecast->length / BYTES_PER_DAY;
-        s_weather.forecast_start = start->value->int32;
-        s_weather.forecast_days  = days < FORECAST_DAYS ? days : FORECAST_DAYS;
-        memcpy(s_weather.forecast, forecast->value->data,
-               s_weather.forecast_days * BYTES_PER_DAY);
-    }
     persist_write_data(PERSIST_KEY_WEATHER, &s_weather, sizeof(s_weather));
 
     APP_LOG(APP_LOG_LEVEL_INFO,
-            "Weather: condition %d, temperature %d, feels like %d, %d days",
+            "Weather: condition %d, temperature %d, feels like %d",
             (int)s_weather.condition, s_weather.temperature,
-            s_weather.feels_like, (int)s_weather.forecast_days);
+            s_weather.feels_like);
     return true;
 }
 
@@ -105,24 +75,4 @@ int16_t weather_temperature(time_t now) {
 
 int16_t weather_feels_like(time_t now) {
     return prv_is_current(now) ? s_weather.feels_like : DEGREES_UNKNOWN;
-}
-
-bool weather_day(time_t now, int index, Day *day) {
-    if (!prv_is_current(now)) {
-        return false;
-    }
-    // After midnight the first day has passed, until the phone sends new ones.
-    const int32_t elapsed = (int32_t)now - s_weather.forecast_start;
-    const int     entry   = index + prv_max(0, elapsed / SECONDS_PER_DAY);
-    if (entry >= s_weather.forecast_days) {
-        return false;
-    }
-    const uint8_t *bytes = s_weather.forecast + entry * BYTES_PER_DAY;
-    day->noon            = s_weather.forecast_start + entry * SECONDS_PER_DAY +
-                           SECONDS_PER_DAY / 2;
-    day->high            = prv_read_int16(bytes);
-    day->low             = prv_read_int16(bytes + 2);
-    day->condition       = prv_condition(bytes[4]);
-    day->rain            = bytes[5];
-    return true;
 }

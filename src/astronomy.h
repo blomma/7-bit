@@ -9,9 +9,10 @@ void astronomy_init(void);
 // neither.
 bool astronomy_receive(DictionaryIterator *iterator);
 
-// When the sun rises and sets today. False if that is not known, or if it does
-// not do both today, as in polar night.
-bool astronomy_sun_times(time_t now, time_t *sunrise, time_t *sunset);
+// When the moon rises and sets next, or 0 if that is not known. Without the
+// phone they stay what they were, so after a while they are in the past.
+time_t astronomy_moonrise(void);
+time_t astronomy_moonset(void);
 
 // Whether the sun is down. If the phone never told, it goes by fixed hours.
 bool astronomy_is_night(time_t now);

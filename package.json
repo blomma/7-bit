@@ -29,13 +29,11 @@
             "TEMPERATURE",
             "SUNRISE",
             "SUNSET",
-            "NEXT_SUNRISE",
-            "NEXT_SUNSET",
+            "MOONRISE",
+            "MOONSET",
             "NEW_MOON",
             "SOUTHERN",
             "FEELS_LIKE",
-            "FORECAST_START",
-            "FORECAST",
             "SYNC_REQUEST"
         ],
         "usesPermissions": [

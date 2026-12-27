@@ -8,10 +8,6 @@
 
 #define PERSIST_KEY_ASTRONOMY 3
 
-// Without the phone, the times of today are shown for this long. By then they
-// are a few minutes off.
-#define MAX_AGE SECONDS_PER_DAY
-
 // The moon does not move evenly. After this long, what the phone sent about it
 // is no better than what we work out ourselves.
 #define MAX_MOON_AGE (5 * SECONDS_PER_DAY)
@@ -27,17 +23,15 @@
 
 // Everything we know about the sun and the moon. It is saved in one piece.
 // After a change to its size, what was saved before is ignored. What is not
-// known, or does not happen today, is 0.
+// known is 0.
 typedef struct {
-    // When the phone sent the four below.
-    int32_t received;
-    // Those of today.
+    // The first ones after the phone worked them out. Near the poles that can
+    // be months later. The weather plugin only has those of today.
     int32_t sunrise;
     int32_t sunset;
-    // The first ones after the message was made. Near the poles that can be
-    // months later.
-    int32_t next_sunrise;
-    int32_t next_sunset;
+    // The same for the moon, which only a plugin such as Almanac has.
+    int32_t moonrise;
+    int32_t moonset;
     // When the phone sent the new moon, and the new moon.
     int32_t moon_received;
     int32_t new_moon;
@@ -72,25 +66,27 @@ void astronomy_init(void) {
 }
 
 bool astronomy_receive(DictionaryIterator *iterator) {
-    const Tuple *sunrise      = dict_find(iterator, MESSAGE_KEY_SUNRISE);
-    const Tuple *sunset       = dict_find(iterator, MESSAGE_KEY_SUNSET);
-    const Tuple *next_sunrise = dict_find(iterator, MESSAGE_KEY_NEXT_SUNRISE);
-    const Tuple *next_sunset  = dict_find(iterator, MESSAGE_KEY_NEXT_SUNSET);
-    const Tuple *new_moon     = dict_find(iterator, MESSAGE_KEY_NEW_MOON);
-    const Tuple *southern     = dict_find(iterator, MESSAGE_KEY_SOUTHERN);
+    const Tuple *sunrise  = dict_find(iterator, MESSAGE_KEY_SUNRISE);
+    const Tuple *sunset   = dict_find(iterator, MESSAGE_KEY_SUNSET);
+    const Tuple *moonrise = dict_find(iterator, MESSAGE_KEY_MOONRISE);
+    const Tuple *moonset  = dict_find(iterator, MESSAGE_KEY_MOONSET);
+    const Tuple *new_moon = dict_find(iterator, MESSAGE_KEY_NEW_MOON);
+    const Tuple *southern = dict_find(iterator, MESSAGE_KEY_SOUTHERN);
     // The phone leaves out what it does not know. Then we keep what we have. A
-    // message with neither has something else in it, such as the weather.
-    const bool has_sun = sunrise && sunset && next_sunrise && next_sunset;
-    if (!has_sun && !new_moon) {
+    // message with none of these has something else in it, such as the weather.
+    const bool has_sun  = sunrise && sunset;
+    const bool has_moon = moonrise && moonset;
+    if (!has_sun && !has_moon && !new_moon) {
         return false;
     }
 
     if (has_sun) {
-        s_astronomy.received     = (int32_t)time(NULL);
-        s_astronomy.sunrise      = sunrise->value->int32;
-        s_astronomy.sunset       = sunset->value->int32;
-        s_astronomy.next_sunrise = next_sunrise->value->int32;
-        s_astronomy.next_sunset  = next_sunset->value->int32;
+        s_astronomy.sunrise = sunrise->value->int32;
+        s_astronomy.sunset  = sunset->value->int32;
+    }
+    if (has_moon) {
+        s_astronomy.moonrise = moonrise->value->int32;
+        s_astronomy.moonset  = moonset->value->int32;
     }
     if (new_moon) {
         s_astronomy.moon_received = (int32_t)time(NULL);
@@ -103,31 +99,25 @@ bool astronomy_receive(DictionaryIterator *iterator) {
                        sizeof(s_astronomy));
 
     // Two lines, as the watch cuts off a line that is too long.
-    APP_LOG(APP_LOG_LEVEL_INFO, "Sun: today %d to %d, next up %d, next down %d",
-            (int)s_astronomy.sunrise, (int)s_astronomy.sunset,
-            (int)s_astronomy.next_sunrise, (int)s_astronomy.next_sunset);
-    APP_LOG(APP_LOG_LEVEL_INFO, "Moon: new at %d, southern %d",
+    APP_LOG(APP_LOG_LEVEL_INFO, "Sun: up %d, down %d", (int)s_astronomy.sunrise,
+            (int)s_astronomy.sunset);
+    APP_LOG(APP_LOG_LEVEL_INFO, "Moon: up %d, down %d, new %d, southern %d",
+            (int)s_astronomy.moonrise, (int)s_astronomy.moonset,
             (int)s_astronomy.new_moon, (int)s_astronomy.southern);
     return true;
 }
 
-bool astronomy_sun_times(time_t now, time_t *sunrise, time_t *sunset) {
-    if (!prv_is_recent(now, s_astronomy.received, MAX_AGE) ||
-        !s_astronomy.sunrise || !s_astronomy.sunset) {
-        return false;
-    }
-    *sunrise = s_astronomy.sunrise;
-    *sunset  = s_astronomy.sunset;
-    return true;
+time_t astronomy_moonrise(void) {
+    return s_astronomy.moonrise;
+}
+
+time_t astronomy_moonset(void) {
+    return s_astronomy.moonset;
 }
 
 bool astronomy_is_night(time_t now) {
-    // The weather plugin only has the times of today.
-    const bool has_next = s_astronomy.next_sunrise && s_astronomy.next_sunset;
-    const int32_t sunrise =
-        has_next ? s_astronomy.next_sunrise : s_astronomy.sunrise;
-    const int32_t sunset =
-        has_next ? s_astronomy.next_sunset : s_astronomy.sunset;
+    const int32_t sunrise = s_astronomy.sunrise;
+    const int32_t sunset  = s_astronomy.sunset;
     if (!sunrise || !sunset) {
         const int hour = localtime(&now)->tm_hour;
         return hour < DEFAULT_SUNRISE_HOUR || hour >= DEFAULT_SUNSET_HOUR;

@@ -2,23 +2,15 @@
 
 #include "characters.h"
 
-// The sets of the file, in the order that tools/make_labels.py writes them.
-typedef enum {
-    SET_TEXT,
-    SET_CONDITIONS,
-    SET_SUN,
-} LabelSet;
+// The file has a single set, which tools/make_labels.py writes.
+#define SET_TEXT 0
 
 // The characters that have a glyph. tools/make_labels.py reads them from here,
 // so run it after a change.
-static const char TEXT[] = "0123456789-%:" DEGREE_SIGN "ADEFHILMNORSTUW";
+static const char TEXT[] = "0123456789-:" DEGREE_SIGN "ADEFILMNOPRSTWY";
 
 // The data of the file, NULL while it is not loaded.
 static uint8_t *s_data;
-
-static const uint8_t *prv_glyph(LabelSet set, int index) {
-    return characters_glyph(s_data, characters_set(s_data, set), index);
-}
 
 // The glyph of a character, or NULL if it has none, as a space.
 static const uint8_t *prv_text_glyph(char character) {
@@ -76,25 +68,4 @@ void labels_draw_text(GBitmap *frame, const char *text, GPoint origin,
             at.x += prv_advance(glyph);
         }
     }
-}
-
-// An icon is drawn just like a character, and always in white.
-static void prv_draw_icon(GBitmap *frame, LabelSet set, int index,
-                          GPoint origin) {
-    if (s_data) {
-        characters_draw_glyph(frame, prv_glyph(set, index), origin,
-                              GColorWhite);
-    }
-}
-
-void labels_draw_condition(GBitmap *frame, Condition condition, GPoint origin) {
-    prv_draw_icon(frame, SET_CONDITIONS, condition, origin);
-}
-
-void labels_draw_sunrise(GBitmap *frame, GPoint origin) {
-    prv_draw_icon(frame, SET_SUN, 0, origin);
-}
-
-void labels_draw_sunset(GBitmap *frame, GPoint origin) {
-    prv_draw_icon(frame, SET_SUN, 1, origin);
 }

@@ -20,9 +20,3 @@ def text(file, name):
     """The characters of a text, in which the C code has a name for the degree sign."""
     literal = re.search(rf"\b{name}\[\] = (.*?);", read_source(file), re.S)[1]
     return "".join(re.findall(r'"(.*?)"', literal.replace("DEGREE_SIGN", '"°"')))
-
-
-def size(file, name):
-    """The width and height that a name stands for."""
-    match = re.search(rf"#define {name} GSize\((\d+), (\d+)\)", read_source(file))
-    return int(match[1]), int(match[2])

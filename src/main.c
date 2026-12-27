@@ -1,9 +1,9 @@
 // The watchface itself. Start reading here. The other files:
 //
 //   characters.c  reads the character data, and draws characters and digits
-//   labels.c      the small text and icons
+//   labels.c      the small text
 //   sky.c         everything above the band
-//   forecast.c    everything below the band
+//   almanac.c     everything below the band
 //   weather.c     keeps the weather that the phone sent
 //   astronomy.c   keeps what the phone sent about the sun and the moon
 //
@@ -39,9 +39,9 @@
 
 #include <pebble.h>
 
+#include "almanac.h"
 #include "astronomy.h"
 #include "characters.h"
-#include "forecast.h"
 #include "labels.h"
 #include "sky.h"
 #include "weather.h"
@@ -218,10 +218,10 @@ static void prv_time_layer_update(Layer *layer, GContext *ctx) {
     const int shadow_below = slot.h / SHADOW_BELOW_DIVISOR;
     prv_draw_shadow(frame, top + slot.h, 1, shadow_below);
 
-    // 5. The forecast.
-    // The forecast gets what is left, which is nothing next to Quick View.
+    // 5. The moonrise and moonset.
+    // They get what is left, which is nothing next to Quick View.
     const int below = top + slot.h + shadow_below;
-    forecast_draw(frame, GRect(0, below, size.w, visible - below), now);
+    almanac_draw(frame, GRect(0, below, size.w, visible - below), now);
 
     // 6. The characters of the digits, on top of their black shapes.
     uint32_t random = s_seed;

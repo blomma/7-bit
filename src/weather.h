@@ -2,8 +2,7 @@
 
 #include <pebble.h>
 
-// The values match CONDITIONS in src/pkjs/weather.js. tools/make_labels.py
-// checks that, and has an icon for each.
+// The values match CONDITIONS in src/pkjs/weather.js.
 typedef enum {
     CONDITION_UNKNOWN       = 0,
     CONDITION_SUN           = 1,
@@ -33,19 +32,3 @@ int16_t weather_temperature(time_t now);
 
 // What the temperature feels like, in the same way.
 int16_t weather_feels_like(time_t now);
-
-#define RAIN_UNKNOWN UINT8_MAX
-
-typedef struct {
-    // A moment in the middle of the day.
-    time_t noon;
-    // In whole degrees, or DEGREES_UNKNOWN.
-    int16_t   high;
-    int16_t   low;
-    Condition condition;
-    // The chance of rain in percent, or RAIN_UNKNOWN.
-    uint8_t rain;
-} Day;
-
-// The forecast for a day, where 0 is today. False if there is none.
-bool weather_day(time_t now, int index, Day *day);

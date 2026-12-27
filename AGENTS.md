@@ -82,13 +82,13 @@ This is a watchface, not an app: `package.json` has `"watchface": true`. The pla
 The watchface has a single window with a single layer, which covers the whole display. It has no text layers and no button handlers.
 
 1. **Entry point**: `src/main.c` - `main()` sets everything up and starts the event loop. `prv_window_load()` creates the layer and subscribes to the events.
-2. **Drawing**: `prv_time_layer_update()` in `src/main.c` draws everything, from back to front: the sky, the band, the backing of the digits, the shadows, the forecast and the digits. To redraw, call `layer_mark_dirty()`. Characters are written straight into the frame buffer.
+2. **Drawing**: `prv_time_layer_update()` in `src/main.c` draws everything, from back to front: the sky, the band, the backing of the digits, the shadows, the moonrise and moonset, and the digits. To redraw, call `layer_mark_dirty()`. Characters are written straight into the frame buffer.
 3. **Events**: the minute tick, Timeline Quick View (unobstructed area), the backlight, which animates the sky, and messages from the phone.
 4. **Modules** in `src`:
     - `characters.c` reads the character data in `resources/`, and draws glyphs and digits
-    - `labels.c` draws the small text and icons
+    - `labels.c` draws the small text
     - `sky.c` draws and animates what is above the band
-    - `forecast.c` draws what is below the band
+    - `almanac.c` draws what is below the band
     - `weather.c` stores the weather and answers questions about it
     - `astronomy.c` does the same for the sun and the moon
 5. **Phone side**: `src/pkjs/weather.js` sends the weather to the watch, `src/pkjs/astronomy.js` the sun and the moon, both through `src/pkjs/sender.js`, and `src/pkjs/settings.js` backs the settings page. The message keys are in `package.json`.

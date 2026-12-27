@@ -16,9 +16,9 @@ light passes over the moon. `ANIMATION_MS` in `src/sky.c` sets how long.
 In an emulator, `pebble emu-button click back` turns the backlight on, but
 `pebble emu-tap` does not.
 
-Below the band is the forecast for today and tomorrow: the chance of rain, the
-weather, the high and the low. Under it are the times of sunrise and sunset
-today. Timeline Quick View takes its place while it is shown.
+Below the band is when the moon rises and sets next, today or tomorrow. A dash means
+that it does so on neither day, or that the time is not known. Timeline Quick View
+takes its place while it is shown.
 
 ## Weather
 
@@ -34,17 +34,18 @@ watch, which keeps it for three hours after the phone last sent it.
 These come from a plugin that serves `astronomy/sun` and `astronomy/moon`, such as
 Almanac, for the same place as the weather. `src/pkjs/astronomy.js` passes on:
 
-- when the sun rises and sets today
-- when it does so next, which tells day from night, near the poles too
+- when the sun rises and sets next, which tells day from night, near the poles too
+- when the moon rises and sets next
 - the phase of the moon, and whether it is seen from the southern hemisphere, where
   it is upside down
 
-The watch goes on from there when the phone is away. It shows the times of today for
-a day after the phone last sent them, and goes by its phase of the moon for five.
+The watch goes on from there when the phone is away. A moonrise or moonset that has
+passed stays until the end of the day, and the phase of the moon is good for five days.
 
-Without such a plugin, sunrise and sunset come from the weather plugin. If that does
-not have them either, night is from 18:00 to 6:00. The watch then works out the phase
-of the moon itself, to within a day, as seen from the northern hemisphere.
+Without such a plugin there is no moonrise or moonset, and the watch works out the phase
+of the moon itself, to within a day, as seen from the northern hemisphere. Sunrise and
+sunset then come from the weather plugin. If that does not have them either, night is
+from 18:00 to 6:00.
 
 ## Settings
 
@@ -84,7 +85,7 @@ four, so the same digit rarely looks the same twice.
 The files in `resources/digits`, one for each style and display, say where the
 characters of a digit go and which ones may go in each place.
 `tools/make_digits.py` writes them and describes their format. It needs Python
-with Pillow. `tools/make_labels.py` writes the small text and icons in
+with Pillow. `tools/make_labels.py` writes the small text in
 `resources/labels.bin`, and `tools/make_sky.py` does the same for the characters of the sky, in
 `resources/sky`. After a change to them, run:
 
